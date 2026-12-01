@@ -92,7 +92,7 @@ describe("the top row", () => {
     app.booted.value = true;
     await act(() => { app.serverDown.value = true; });
     expect($(".banner")!.classList.contains("is-static")).toBe(false);
-    await act(() => { app.page.value = "settings"; });
+    await act(() => { app.page.value = "skills"; });
     await settle();
     expect($(".settings-page .chat-head + .banners .banner")!.classList.contains("is-static")).toBe(true);
     // Gone and back is news again.
@@ -106,7 +106,7 @@ describe("the top row", () => {
     app.booted.value = true;
     await act(() => { app.serverDown.value = true; });
     expect($(".banner")!.getAttribute("role")).toBe("alert");
-    await act(() => { app.page.value = "settings"; });
+    await act(() => { app.page.value = "skills"; });
     await settle();
     expect($(".banner")!.hasAttribute("role")).toBe(false);
     await act(() => { app.serverDown.value = false; });

@@ -1,11 +1,12 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { AvailableCommand, ChatKind } from "../acp/types";
+import type { AgentKind, AvailableCommand, ChatKind } from "../acp/types";
 import { activeId, cancel, chatCommands, chats, completeFiles, page, send } from "../state/app";
 import type { ChatState } from "../state/chat";
 import { attachmentKey, attachmentName, attachments, addAttachments, draftOf, focusComposer, headerPicker, keepDraft } from "../state/ui";
-import { exportChat, startProjectChat, startQuickChat } from "./actions";
+import { exportChat, startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { pickFiles } from "./files";
+import { agentName } from "./Empty";
 import { Icon } from "./Icon";
 import { CountUp, motionEase, motionMs, motionOff, Roll, Swap, useLeaving, useMagnet } from "./motion";
 import { Picker, pickerKey, type PickItem } from "./Picker";
@@ -13,8 +14,19 @@ import { useChatField } from "./useChat";
 
 interface AppCommand { name: string; description: string; run: () => void }
 
-/** The app's own commands; a quick chat has no modes and no folder to start over in. */
-function appCommands(cwd: string, kind: ChatKind): AppCommand[] {
+/**
+ * The app's own commands; a quick chat has no modes and no folder to start over in, and a chat with
+ * another agent has that agent's model and modes, not LocalCode's.
+ */
+function appCommands(cwd: string, kind: ChatKind, agent?: AgentKind): AppCommand[] {
+  if (agent) {
+    return [
+      { name: "new", description: "Start a new chat with this agent", run: () => void startAgentChat(agent) },
+      { name: "settings", description: "Open settings", run: () => { page.value = "settings"; } },
+      { name: "export", description: "Save this chat as Markdown", run: () => void exportChat() },
+      { name: "clear", description: "Start over with this agent in this folder", run: () => void startAgentChat(agent, cwd) },
+    ];
+  }
   const code = kind === "code";
   return [
     { name: "new", description: "Start a new chat", run: () => void (code ? startProjectChat() : startQuickChat()) },
@@ -46,7 +58,7 @@ const tokens = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : Stri
  * `kind` "chat": a quick chat, with no @ file completion. `centred`: it stands under the greeting
  * of an empty quick chat, and the first message sends it down to its dock.
  */
-export function Composer({ cwd, kind = "code", centred = false }: { cwd: string; kind?: ChatKind; centred?: boolean }): JSX.Element {
+export function Composer({ cwd, kind = "code", agent, centred = false }: { cwd: string; kind?: ChatKind; agent?: AgentKind; centred?: boolean }): JSX.Element {
   const id = activeId.value!;
   const running = useChatField(id, pickRunning);
   const usageNow = useChatField(id, pickUsage);
@@ -69,7 +81,7 @@ export function Composer({ cwd, kind = "code", centred = false }: { cwd: string;
   useMagnet(sendSlot, sendButton, dock);
   const fileTimer = useRef<number | undefined>(undefined);
   const fileAsk = useRef(0);
-  const commands = appCommands(cwd, kind);
+  const commands = appCommands(cwd, kind, agent);
   // This chat's own commands from the agent (a quick chat lists fewer).
   const agentCommands = chatCommands.value.get(id) ?? NO_COMMANDS;
   const files = attachments.value;
@@ -225,7 +237,7 @@ export function Composer({ cwd, kind = "code", centred = false }: { cwd: string;
         ) : null}
         <div class="composer-field" style={fieldHeight === null ? undefined : { height: `${fieldHeight}px` }}>
           <textarea
-            ref={area} rows={1} value={text} placeholder="Ask LocalCode…" aria-label={title ? `Message in ${title}` : "Message"}
+            ref={area} rows={1} value={text} placeholder={`Ask ${agent ? agentName(agent) : "LocalCode"}…`} aria-label={title ? `Message in ${title}` : "Message"}
             onInput={(e) => {
               const el = e.currentTarget;
               if (!textNow.current.trim() && el.value.trim() && !running) setRing((n) => n + 1);

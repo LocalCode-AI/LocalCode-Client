@@ -1,5 +1,8 @@
 import { activeId, chats, page } from "../state/app";
-import { areaGroups, chatKind } from "../state/group";
+import type { Area } from "../acp/types";
+import { areaGroups, chatArea } from "../state/group";
+
+const AREA_RANK: Record<Area, number> = { chat: 0, code: 1, agents: 2 };
 import { motionEase, motionMs, motionOff, motionPx } from "./motion";
 
 // The chat switch, with the sidebar's list as the room it moves in: to a chat further down the
@@ -118,15 +121,15 @@ function settleEmpty(way: Way): void {
 }
 
 /**
- * Which way a switch travels: into the other area by where the areas lie (Code below Chat), within
+ * Which way a switch travels: into the other area by where the areas lie (Chat, Code, Agents from the top), within
  * one by the two chats' places in its sidebar list, across all its groups.
  */
 export function wayTo(from: string, to: string, brandNew: boolean): Way {
   const list = chats.peek();
   const a = list.find((c) => c.id === from), b = list.find((c) => c.id === to);
-  if (a && b && chatKind(a) !== chatKind(b)) return chatKind(b) === "code" ? 1 : -1;
+  if (a && b && chatArea(a) !== chatArea(b)) return AREA_RANK[chatArea(b)] > AREA_RANK[chatArea(a)] ? 1 : -1;
   if (brandNew) return 1;
-  const order = areaGroups(list, b ? chatKind(b) : "code").flatMap((g) => g.chats.map((c) => c.id));
+  const order = areaGroups(list, b ? chatArea(b) : "code").flatMap((g) => g.chats.map((c) => c.id));
   const i = order.indexOf(from), j = order.indexOf(to);
   return i >= 0 && j >= 0 && j < i ? -1 : 1;
 }
@@ -166,7 +169,7 @@ export function enterChat(id: string, scroll: HTMLElement | null): void {
     entering.push(a);
     a.addEventListener("finish", () => { entering = entering.filter((x) => x !== a); });
   };
-  const webkit = document.documentElement.classList.contains("platform-webkit");
+  const webkit = noBlur();
   // From `y` px (the other side of where the content went) and blurred, to its place; opacity is
   // full a little before the blur clears, so it reads sooner.
   const arrive = (y: number, b: number): Keyframe[] => [
@@ -225,9 +228,15 @@ function leave(way: Way): void {
   away(copy, way, false);
 }
 
+/** Blur costs every frame where the CPU draws it (WebKit, a window drawn in software): the same motion runs without it. */
+const noBlur = () => {
+  const c = document.documentElement.classList;
+  return c.contains("platform-webkit") || c.contains("render-software");
+};
+
 /** Plays the copy's way out; `turning`: from how it looks now, for the rest of the time. */
 function away(copy: HTMLElement, way: Way, turning: boolean): void {
-  const webkit = document.documentElement.classList.contains("platform-webkit");
+  const webkit = noBlur();
   const blur = (b: string) => (webkit ? {} : { filter: b });
   const end: Keyframe = { opacity: 0, transform: `translateY(${-way * motionPx("--switch-out")}px)`, ...blur(`blur(${motionPx("--blur-out")}px)`) };
   let start: Keyframe = { opacity: 1, transform: "none", ...blur("blur(0px)") };

@@ -12,6 +12,7 @@ import { Palette } from "./ui/Palette";
 import { Settings } from "./ui/Settings";
 import { Sidebar } from "./ui/Sidebar";
 import { Skills } from "./ui/Skills";
+import { Snow } from "./ui/Snow";
 import { installWindowState, PageHead, WindowControls } from "./ui/TitleBar";
 
 const PAGE_TITLE: Record<string, string> = { agents: "Agents" };
@@ -25,17 +26,20 @@ export function App(): JSX.Element {
   useEffect(installChatSwitch, []);
   useEffect(installWindowState, []);
   const palette = useLeaving(paletteOpen.value);
+  // Settings is a dialog over the chat, which stays where it was behind it.
+  const settingsDialog = useLeaving(page.value === "settings");
 
   return (
     <div class={`app${sidebarOpen.value ? "" : " no-sidebar"}`}>
       {sidebarOpen.value ? <Sidebar /> : null}
       <main class="main">
-        {page.value === "chat" ? <ChatView />
-          : page.value === "settings" ? <Settings />
+        {page.value === "chat" || page.value === "settings" ? <ChatView />
           : page.value === "skills" ? <Skills />
           : <OtherPage title={PAGE_TITLE[page.value] ?? page.value} />}
         {dragging ? <div class="drop-hint" aria-hidden="true"><span>Drop files to attach them</span></div> : null}
       </main>
+      {settingsDialog.shown ? <Settings leaving={settingsDialog.leaving} onAnimationEnd={settingsDialog.onAnimationEnd} /> : null}
+      <Snow />
       <WindowControls />
       {palette.shown ? <Palette leaving={palette.leaving} onAnimationEnd={palette.onAnimationEnd} /> : null}
       {/* Always there, so screen readers hear the note when it appears. */}

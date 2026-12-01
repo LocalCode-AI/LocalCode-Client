@@ -1,4 +1,4 @@
-/* The other agents on this computer: the sidebar's "agents" group and an agent's panel (Agents.tsx). */
+/* The other agents on this computer: the sidebar's "on this computer" group and an agent's panel (Agents.tsx). */
 
 .side-agents-box { flex-shrink: 0; max-height: 34%; overflow-y: auto; padding: 0 8px; }
 .side-agents { padding: 6px 0 2px; }
@@ -50,3 +50,84 @@
 
 .agent-panel-note { min-height: 18px; margin: 6px 0 0; font-size: 12px; line-height: 18px; color: var(--text-dim); }
 .agent-panel-note.is-error { color: var(--red); }
+
+/* ── Chats with other agents (the Agents area) ───────────────────────────── */
+
+/* Each agent's mark: the thread's square knot in a colour of its own, the same in the sidebar,
+   the chat's header and the cards. */
+.agent-mark { display: inline-block; width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); }
+.agent-mark.agent-claude { background: var(--brass); }
+.agent-mark.agent-codex { background: var(--green); }
+.agent-mark.agent-gemini { background: var(--blue); }
+.agent-mark.agent-opencode { background: var(--code); }
+
+/* An agent's heading in the sidebar: name, "not installed", and its own new chat button. */
+.side-agent-head { display: flex; align-items: center; gap: 2px; padding-right: 2px; }
+.side-agent-head .side-group-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.side-agent-new { width: 24px; height: 24px; opacity: .55; transition: opacity var(--dur-press) var(--ease-out); }
+.side-agent-head:hover .side-agent-new, .side-agent-new:focus-visible { opacity: 1; }
+.side-agent-head.is-missing .agent-mark { background: var(--text-ghost); }
+.side-agent-missing { color: var(--text-faint); letter-spacing: 0; }
+
+/* In a chat with another agent, its name stands where LocalCode's chats have mode and model. */
+.agent-badge {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px;
+  border-radius: 999px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  font-size: 13px; color: var(--text-muted); white-space: nowrap;
+}
+
+/* The Agents area with no chat open: one card per agent, two by two. */
+.agent-cards {
+  list-style: none; margin: 28px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 240px)); gap: 10px; align-items: start; text-align: left;
+}
+@media (max-width: 720px) { .agent-cards { grid-template-columns: minmax(0, 300px); } }
+.empty > .agent-cards { animation: none; }
+.agent-card {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; row-gap: 6px;
+  padding: 14px 14px 10px; border-radius: var(--radius-float);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc((2 + var(--i, 0) * .5) * var(--stagger-2));
+  position: relative;
+  transition: transform var(--dur-2) var(--spring);
+}
+/* The brighter edge on hover is a ring of its own that fades in: only opacity animates. */
+.agent-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .10); opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.agent-card:hover:not(.is-missing) { transform: translateY(-1px); }
+.agent-card:hover:not(.is-missing)::after { opacity: 1; }
+.agent-card-name { font-size: 14px; font-weight: 600; color: var(--text-bright); }
+.agent-card-state { color: var(--text-dim); }
+.agent-card-setup { grid-column: 1 / -1; font-size: 12px; line-height: 18px; color: var(--text-dim); }
+.agent-card .example { grid-column: 1 / -1; justify-self: start; margin-left: -12px; }
+.agent-card.is-missing .agent-mark { background: var(--text-ghost); }
+.agent-card.is-missing .agent-card-name { color: var(--text-muted); }
+.example:disabled { opacity: .4; cursor: default; }
+.example:disabled:hover { background: none; color: var(--text-muted); }
+.empty-note { color: var(--text-faint); }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-card, .agent-card::after { animation: none; transition: none; }
+  .agent-card:hover:not(.is-missing) { transform: none; }
+}
+
+/* Under an agent: its sessions found on this computer, quieter than the chats above them. */
+.side-terminal { margin: 4px 0 2px; }
+.side-terminal-label {
+  margin: 0; padding: 0 8px; height: 22px; line-height: 22px;
+  font-family: var(--font-code); font-size: 10.5px; letter-spacing: .04em; color: var(--text-faint);
+}
+.terminal-row { color: var(--text-muted); }
+.terminal-row .side-row-time { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The knot of a terminal session: hollow when it ended, filled green while it is still open. */
+.terminal-dot { width: 7px; height: 7px; flex-shrink: 0; box-shadow: inset 0 0 0 1px var(--text-faint); }
+.terminal-dot.is-live { background: var(--green); box-shadow: none; }
+.side-terminal-more {
+  margin: 0 0 0 23px; padding: 2px 8px; border: 0; background: none; border-radius: var(--radius-inline);
+  font-size: 12px; color: var(--text-dim);
+}
+.side-terminal-more:hover { color: var(--text); background: var(--hover); }

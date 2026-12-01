@@ -21,6 +21,8 @@
   /* For a few headline moments only: the greeting, page titles, the intro's line. */
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
 }
+/* Scrollbars, form controls and the caret follow the theme. */
+:root[data-theme="light"] { color-scheme: light; }
 
 html, body { height: 100%; margin: 0; }
 

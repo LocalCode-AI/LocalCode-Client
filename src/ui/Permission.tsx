@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { PermissionOption } from "../acp/types";
-import { activeId, answerPermission, chatState } from "../state/app";
+import { activeId, answerPermission, chats, chatState } from "../state/app";
 import type { Item } from "../state/chat";
 import { Diff } from "./Diff";
 import { Roll } from "./motion";
@@ -63,6 +63,9 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
   const kept = useRef(live);
   if (live.length) kept.current = live;
   const options = kept.current;
+  // Another agent's options mean what it says they mean ("Always Allow" is not per folder there).
+  const ownWords = Boolean(id && chats.value.find((c) => c.id === id)?.agent);
+  const label = (o: PermissionOption) => (ownWords ? o.name : LABEL[o.kind] ?? o.name);
   const shownAllow = options.find((o) => o.kind === "allow_once");
   const shownDeny = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind === "reject_always");
   const allow = live.length ? shownAllow : undefined;
@@ -138,7 +141,7 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
             class={o === shownAllow ? "button-primary" : "button-quiet"}
             onClick={() => answerPermission(o.optionId)}
           >
-            {o === shownAllow ? <Roll>{String(LABEL[o.kind] ?? o.name)}</Roll> : LABEL[o.kind] ?? o.name}
+            {o === shownAllow ? <Roll>{String(label(o))}</Roll> : label(o)}
             {o === shownAllow && !dangerous ? <kbd>Enter</kbd> : o === shownDeny ? <kbd>Esc</kbd> : null}
           </button>
         ))}

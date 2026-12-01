@@ -1,13 +1,44 @@
-import type { ChatKind } from "../acp/types";
-import { activeId, chats, chatState, globalError, loadingChats, newChat, openChat, page } from "../state/app";
-import { chatKind } from "../state/group";
+import type { AgentKind, Area } from "../acp/types";
+import { activeId, agentKinds, chats, chatState, globalError, loadingChats, newChat, openChat, page } from "../state/app";
+import { AGENT_ORDER, chatArea, chatKind } from "../state/group";
 import { area, focusComposer, lastFolder, rememberFolder, setAreaValue, showNote } from "../state/ui";
 import { expectAreaSwitch, playAreaSwitch } from "./chatSwitch";
 import { baseName, inTauri, pickFolder } from "./files";
 
-/** New chat in the area on screen: a quick chat opens at once, a project chat asks for its folder. */
+/**
+ * New chat in the area on screen: a quick chat opens at once, a project chat asks for its folder, and
+ * in Agents a chat with the agent last used there asks for its folder.
+ */
 export function startNewChat(): Promise<void> {
+  if (area.value === "agents") return startAgentChat(currentAgent());
   return area.value === "chat" ? startQuickChat() : startProjectChat();
+}
+
+const LAST_AGENT = "localcode.lastAgent";
+
+/** The agent of the open chat, else the one used last, else the first one installed. */
+export function currentAgent(): AgentKind {
+  const open = chats.value.find((c) => c.id === activeId.value);
+  if (open?.agent) return open.agent;
+  try {
+    const last = localStorage.getItem(LAST_AGENT);
+    if (AGENT_ORDER.includes(last as AgentKind)) return last as AgentKind;
+  } catch { /* none kept */ }
+  return agentKinds.value.find((k) => k.available)?.kind ?? "claude";
+}
+
+/** Asks for a folder and opens a chat with `agent` there. */
+export async function startAgentChat(agent: AgentKind, cwd?: string): Promise<void> {
+  const info = agentKinds.value.find((k) => k.kind === agent);
+  if (info && !info.available) {
+    showNote(`${info.title} is not installed. ${info.setup}`);
+    return;
+  }
+  const folder = cwd ?? (await pickFolder(lastFolder() ?? chats.value.find((c) => chatKind(c) === "code")?.cwd));
+  if (!folder) return;
+  rememberFolder(folder);
+  try { localStorage.setItem(LAST_AGENT, agent); } catch { /* not kept */ }
+  await newChat(folder, agent);
 }
 
 /** A quick chat, no folder and no dialog. The open one is kept while it is still empty. */
@@ -34,22 +65,25 @@ export async function startProjectChat(cwd?: string): Promise<void> {
 }
 
 // The chat each area showed last, however it was opened, so coming back to an area brings it back.
-const lastInArea: Record<ChatKind, string | null> = { chat: null, code: null };
+const lastInArea: Record<Area, string | null> = { chat: null, code: null, agents: null };
 activeId.subscribe((id) => {
   const open = id ? chats.peek().find((c) => c.id === id) : undefined;
-  if (open) lastInArea[chatKind(open)] = open.id;
+  if (open) lastInArea[chatArea(open)] = open.id;
 });
+
+/** Where the areas lie, top to bottom: Chat, Code, Agents. */
+export const AREA_ORDER: Area[] = ["chat", "code", "agents"];
 
 /**
  * Shows the other area: its list in the sidebar and, in the main view, the chat it showed last (or
  * none). Chats keep running and keep their state; only what is on screen changes.
  */
-export function switchArea(next: ChatKind): void {
+export function switchArea(next: Area): void {
   if (next === area.value) return;
-  const back = chats.value.find((c) => c.id === lastInArea[next] && chatKind(c) === next)?.id ?? null;
-  // Code lies below Chat: going to Code, the view moves up. With no chat open in either area, the
-  // empty views switch in place.
-  const way = next === "code" ? 1 : -1;
+  const back = chats.value.find((c) => c.id === lastInArea[next] && chatArea(c) === next)?.id ?? null;
+  // The areas lie Chat, Code, Agents from the top: going down the list, the view moves up. With no
+  // chat open in either area, the empty views switch in place.
+  const way = AREA_ORDER.indexOf(next) > AREA_ORDER.indexOf(area.value) ? 1 : -1;
   if (back !== activeId.value) expectAreaSwitch(way); else playAreaSwitch(way);
   setAreaValue(next);
   // Through openChat, so a chat the agent does not know (after a restart) loads again.
@@ -70,11 +104,15 @@ export async function copyText(text: string): Promise<boolean> {
 // A path takes longer to read than "Copied".
 const SAVED_NOTE_MS = 4000;
 
-/** The open chat as Markdown, saved where the user picks (in the dev browser: a download). */
-export async function exportChat(): Promise<void> {
-  const id = activeId.value;
+/**
+ * A chat as Markdown, the open one unless `id` names another (the sidebar's row menu), saved where
+ * the user picks (in the dev browser: a download).
+ */
+export async function exportChat(id: string | null = activeId.value): Promise<void> {
   const summary = chats.value.find((c) => c.id === id);
   if (!id || !summary) return;
+  // A chat not opened since the start has no transcript here yet: opening it loads it.
+  if (id !== activeId.value && chatState(id).value.items.length === 0) await openChat(id);
   const parts: string[] = [`# ${summary.title}`, "", ...(chatKind(summary) === "code" ? [`Folder: ${summary.cwd}`, ""] : [])];
   for (const it of chatState(id).value.items) {
     if (it.type === "user") parts.push(`## You`, "", it.text, "");

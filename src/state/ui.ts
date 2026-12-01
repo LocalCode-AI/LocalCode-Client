@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { ChatKind, ContentBlock } from "../acp/types";
+import type { Area, ContentBlock } from "../acp/types";
 
 /** View state that the agent never sees. */
 export const sidebarOpen = signal(true);
@@ -30,17 +30,21 @@ export const focusSetting = signal<string | null>(null);
 
 const AREA = "localcode.area";
 
-function storedArea(): ChatKind {
-  try { return localStorage.getItem(AREA) === "chat" ? "chat" : "code"; } catch { return "code"; }
+function storedArea(): Area {
+  try {
+    const a = localStorage.getItem(AREA);
+    return a === "chat" || a === "agents" ? a : "code";
+  } catch { return "code"; }
 }
 
 /**
- * Which area the sidebar and the main view show: quick chats ("chat") or project chats ("code").
+ * Which area the sidebar and the main view show: quick chats ("chat"), project chats ("code") or
+ * chats with other agents ("agents").
  * It follows the open chat, and the app starts where it was left.
  */
-export const area = signal<ChatKind>(storedArea());
+export const area = signal<Area>(storedArea());
 
-export function setAreaValue(next: ChatKind): void {
+export function setAreaValue(next: Area): void {
   area.value = next;
   try { localStorage.setItem(AREA, next); } catch { /* not kept, the next start opens in Code */ }
 }

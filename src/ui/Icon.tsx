@@ -23,6 +23,17 @@ const PATHS = {
   // A wand whose tip is a knot of the thread: a skill the agent can pick up.
   skill: <><path d="M3 13 9.25 6.75" /><rect x="9.25" y="2.75" width="4" height="4" /><path d="M5.5 2.5v2M4.5 3.5h2M12.5 9.5v2M11.5 10.5h2" /></>,
   sidebar: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M6.25 3.25v9.5" /></>,
+  // Settings sections.
+  server: <><rect x="2.75" y="2.75" width="10.5" height="4.5" /><rect x="2.75" y="8.75" width="10.5" height="4.5" /><path d="M5.25 5h1M5.25 11h1" /></>,
+  // A step of the thread: the line, its knot and the words beside it.
+  thread: <><path d="M4.75 2v12M8.75 6h4.5M8.75 9.5h3" /><rect x="2.75" y="5.5" width="4" height="4" fill="currentColor" stroke="none" /></>,
+  window: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M2.25 6.25h11.5" /></>,
+  plug: <path d="M6 2.25v3M10 2.25v3M4.25 5.25h7.5V8a3.75 3.75 0 0 1-7.5 0zM8 11.75v2.25" />,
+  monitor: <><rect x="2.25" y="2.75" width="11.5" height="8" /><path d="M8 10.75v2.5M5.25 13.25h5.5" /></>,
+  // Three knots in a row: more for a chat.
+  more: <><rect x="2.25" y="7" width="2" height="2" fill="currentColor" stroke="none" /><rect x="7" y="7" width="2" height="2" fill="currentColor" stroke="none" /><rect x="11.75" y="7" width="2" height="2" fill="currentColor" stroke="none" /></>,
+  // A pushpin: a chat kept at the top.
+  pin: <path d="M5.25 2.75h5.5M6.5 2.75v4l-2 2.5h7l-2-2.5v-4M8 9.25v4.5" />,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof PATHS;
@@ -44,6 +55,9 @@ export function LogoMark({ size = 16 }: { size?: number }): JSX.Element {
     <svg class="logo-mark" width={size} height={size} viewBox="0 0 22 22" fill="currentColor" aria-hidden="true" focusable="false">
       <rect x="5" y="2" width="2" height="18" />
       <rect x="5" y="18" width="11" height="2" />
+      {/* Winter only (CSS): a little snow on the stem and the foot. */}
+      <rect class="logo-snow" x="4" y="0.6" width="4" height="2" rx="1" />
+      <rect class="logo-snow" x="9" y="16.8" width="6" height="1.6" rx=".8" />
     </svg>
   );
 }

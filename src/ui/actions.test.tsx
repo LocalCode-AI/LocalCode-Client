@@ -96,6 +96,16 @@ describe("export", () => {
     expect(ui.statusNote.value).toBeNull();
   });
 
+  it("exports another chat than the open one when given its id (the sidebar's menu)", async () => {
+    inApp();
+    app.chats.value = [...app.chats.value, { id: "f", title: "Plan the release", cwd: "/q", mode: "build", updatedAt: 0 }];
+    app.chatState("f").value = { items: [{ type: "user", id: "i0", text: "what ships" }], running: false, mode: "build" };
+    invoke.mockResolvedValueOnce(null);
+    await exportChat("f");
+    expect(invoke).toHaveBeenLastCalledWith("save_markdown", { defaultName: "Plan the release.md", contents: expect.stringContaining("## You\n\nwhat ships") });
+    expect(app.activeId.value).toBe("e");
+  });
+
   it("says nothing when the dialog is cancelled", async () => {
     inApp();
     invoke.mockResolvedValueOnce(null);

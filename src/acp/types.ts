@@ -101,8 +101,28 @@ export interface PromptResult { stopReason: StopReason }
  * file or shell access (`cwd` is empty). Older agents leave `kind` out: those are code chats.
  */
 export type ChatKind = "code" | "chat";
+/** The other coding agents the app can open chats with. */
+export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
+/** What the sidebar shows: quick chats, LocalCode's project chats, or chats with other agents. */
+export type Area = ChatKind | "agents";
+/** A session of another agent that ran in a terminal, as `_localcode/agents/sessions` lists it. */
+export interface ExternalSession {
+  agent: AgentKind; sessionId: string; title: string; cwd: string; updatedAt: number;
+  /** Written to in the last minutes: probably still open in a terminal. */
+  live: boolean;
+  /** The chat it was opened as, if it was. */
+  chatId: string | null;
+  /** Where it ran: the agent's command line, its desktop app, or an editor. */
+  source?: "terminal" | "desktop" | "editor";
+}
+/** One of the other agents, as `_localcode/agents/kinds` reports it. */
+export interface AgentKindInfo { kind: AgentKind; title: string; available: boolean; command: string; setup: string }
 
-export interface ChatSummary { id: string; title: string; cwd: string; mode: ChatMode; kind?: ChatKind; updatedAt: number }
+export interface ChatSummary {
+  id: string; title: string; cwd: string; mode: ChatMode; kind?: ChatKind; updatedAt: number;
+  /** Set on a chat with another agent (Claude Code, Codex, ...), which LocalCode only passes on. */
+  agent?: AgentKind;
+}
 
 export type SettingKind = "toggle" | "choice" | "number" | "text" | "action";
 

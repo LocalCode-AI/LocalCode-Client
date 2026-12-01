@@ -24,15 +24,15 @@ export function AgentKnot({ state }: { state: AgentState }): JSX.Element {
   return <span class={`agent-knot is-${state}`} role="img" aria-label={STATE_LABEL[state]} title={STATE_LABEL[state]} />;
 }
 
-/** The sidebar's "agents" group; nothing while the hub is off. */
+/** The sidebar's "on this computer" group: the agents running now; nothing while the hub is off. */
 export function AgentsGroup(): JSX.Element | null {
   if (!hubOn.value) return null;
   const rows = agentRows.value;
   const open = agentPanel.value;
   return (
     <section class="side-agents" aria-labelledby="side-agents-label">
-      <h2 id="side-agents-label" class="side-group-name">agents</h2>
-      {rows.length === 0 ? <p class="side-agents-none">No other agents on this computer.</p> : null}
+      <h2 id="side-agents-label" class="side-group-name">on this computer</h2>
+      {rows.length === 0 ? <p class="side-agents-none">No other agents running.</p> : null}
       {rows.map((r) => (
         <button
           key={r.agent.id} type="button" class={`side-row agent-row${open === r.agent.id ? " is-open" : ""}`} data-agent-id={r.agent.id}

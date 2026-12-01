@@ -6,14 +6,15 @@ import {
   activeId, agentVersions, bundledAgentCommit, chats, chatState, completeFiles, markVersionNoticeShown, models, page, reloadModels, send, setModel, setSetting, settings, versionNotice,
 } from "../state/app";
 import { chatKind } from "../state/group";
-import { focusSetting } from "../state/ui";
+import { focusComposer, focusSetting } from "../state/ui";
 import { checkNow, updateStatus, type UpdateStatus } from "../state/update";
+import { display, needsRestart, restartApp, setGpu } from "../state/display";
+import { setSnow, setTheme, snow, theme, THEME_LABEL, THEMES, type Theme } from "../state/theme";
 import { baseName, inTauri } from "./files";
 import { Icon } from "./Icon";
-import { usePageIn } from "./motion";
 import { MenuButton, type PickItem } from "./Picker";
 import { Segments } from "./Segments";
-import { PageHead } from "./TitleBar";
+import { buildSections, DESKTOP, MORE, searchSections, sectionOf, subGroups } from "./settingsSections";
 
 // Terminal-only: the app has its own mouse handling.
 const TUI_ONLY = new Set(["mouse"]);
@@ -38,53 +39,289 @@ export function desktopHint(s: SettingView): string {
   return hint;
 }
 
-/** Settings replaces the chat column; Escape or the sidebar goes back. */
-export function Settings(): JSX.Element {
-  const payload = settings.value;
-  const scroller = useRef<HTMLDivElement>(null);
-  const list = shownSettings(payload?.settings ?? []);
-  const enter = usePageIn();
+// What Tab may land on inside the dialog.
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+// These own their Escape (a model list, a menu), so it must not also close the dialog.
+const OWN_ESCAPE = "[role=listbox], [role=menu], .picker";
+// What may hold the focus while the dialog is open: the palette above it, the window's own buttons.
+const ABOVE = ".palette, .win-controls";
 
-  // The palette may send us to one setting.
+// The section last looked at, while the app runs: settings opens where it was left.
+let lastSection: string | null = null;
+
+/**
+ * Settings, a dialog over the app while `page` is "settings": the sections on the left, one at a
+ * time on the right, and a search across all of them. `leaving` while it plays its closing animation.
+ */
+export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolean; onAnimationEnd?: (e: AnimationEvent) => void }): JSX.Element {
+  const payload = settings.value;
+  const list = shownSettings(payload?.settings ?? []);
+  const sections = buildSections(payload?.groups ?? [], list);
+  const [picked, setPicked] = useState<string | null>(() => sectionOf(sections, focusSetting.peek() ?? "") ?? lastSection);
+  const current = sections.find((x) => x.id === picked) ?? sections[0];
+  const [query, setQuery] = useState("");
+  // Bumped on every switch of the right side, which then slides in; the first view comes with the dialog.
+  const [moves, setMoves] = useState(0);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const before = useRef<Element | null>(document.activeElement);
+  const gone = useRef(leaving);
+  gone.current = leaving;
+
+  const close = () => { page.value = "chat"; };
+  const show = (id: string) => {
+    lastSection = id;
+    if (id === current.id && !query) return;
+    setPicked(id);
+    setQuery("");
+    setMoves((n) => n + 1);
+  };
+  const searching = query.trim() !== "";
+  const found = searching ? searchSections(sections, query, desktopHint) : [];
+  // The app's own look is not an agent setting: the search finds it by these words.
+  const lookFound = searching && APPEARANCE_WORDS.test(query.trim());
+
+  // Focus goes back where it was, as soon as it starts closing.
+  const giveBack = () => {
+    if (!before.current) return;
+    const el = before.current as HTMLElement;
+    before.current = null;
+    // What a pick opened (the chat, for /init) may have taken the focus already; it keeps it.
+    const now = document.activeElement;
+    if (now && now !== document.body && !now.closest(".settings-dialog")) return;
+    if (el.isConnected && !el.closest(".settings-dialog, .palette")) el.focus();
+    else focusComposer.value++;
+  };
+  useEffect(() => {
+    if (!focusSetting.peek() || !payload) search.current?.focus();
+    return giveBack;
+  }, []);
+  useEffect(() => { if (leaving) giveBack(); }, [leaving]);
+
+  // Modal: focus that wanders out (a click behind, a chat that grabs it) comes back in.
+  useEffect(() => {
+    const back = (e: FocusEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (gone.current || !box.current || !t || box.current.contains(t) || t.closest(ABOVE)) return;
+      search.current?.focus();
+    };
+    document.addEventListener("focusin", back);
+    return () => document.removeEventListener("focusin", back);
+  }, []);
+
+  // The palette may send us to one setting: its section opens, then the setting gets the focus.
   const target = focusSetting.value;
   useEffect(() => {
     if (!target || !payload) return;
-    const row = scroller.current?.querySelector<HTMLElement>(`[data-setting="${target}"]`);
-    row?.scrollIntoView({ block: "center" });
-    row?.querySelector<HTMLElement>("button, input, select")?.focus();
     focusSetting.value = null;
+    const id = sectionOf(sections, target);
+    if (!id) return;
+    show(id);
+    setFocusId(target);
   }, [target, payload]);
+  useEffect(() => {
+    if (!focusId) return;
+    const row = scroller.current?.querySelector<HTMLElement>(`[data-setting="${focusId}"]`);
+    if (!row) return;
+    setFocusId(null);
+    row.scrollIntoView?.({ block: "center" });
+    row.querySelector<HTMLElement>("button, input, select")?.focus();
+  }, [focusId, current.id, query]);
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (e.key === "Tab" && box.current) {
+      // Tab and Shift+Tab go round inside the dialog.
+      const all = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest("[inert]"));
+      if (!all.length) return;
+      const at = document.activeElement;
+      const inside = !!at && box.current.contains(at);
+      if (e.shiftKey && (!inside || at === all[0])) { e.preventDefault(); all[all.length - 1].focus(); }
+      else if (!e.shiftKey && (!inside || at === all[all.length - 1])) { e.preventDefault(); all[0].focus(); }
+    } else if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !t?.closest(OWN_ESCAPE)) {
+      e.preventDefault();
+      // A search is cleared first; a field's own Escape (undo the edit) has already happened.
+      if (t === search.current && query) setQuery("");
+      else close();
+    }
+  };
+
+  // Up and Down walk the sections, as in a list.
+  const onNavKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+    const i = sections.findIndex((x) => x.id === current.id);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? sections.length - 1
+      : (i + (e.key === "ArrowDown" ? 1 : -1) + sections.length) % sections.length;
+    e.preventDefault();
+    show(sections[next].id);
+    box.current?.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus();
+  };
+
+  const at = sections.findIndex((x) => x.id === current.id);
   return (
-    <section class={`chat settings-page${enter}`} aria-label="Settings">
-      <PageHead>
-        {/* The title is the page's own, in the display serif; the row keeps its place for dragging. */}
-        <div class="chat-head-title" data-tauri-drag-region />
-        <button type="button" class="icon-button" aria-label="Close settings" title="Close settings (Esc)" onClick={() => (page.value = "chat")}>
+    <div class={`settings-layer${leaving ? " is-leaving" : ""}`} inert={leaving || undefined} onAnimationEnd={onAnimationEnd}>
+      <div class="settings-scrim" aria-hidden="true" onClick={close} />
+      <div ref={box} class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" onKeyDown={onKeyDown}>
+        <nav class={`settings-nav${searching ? " is-searching" : ""}`} aria-label="Settings sections">
+          <h2 id="settings-title" class="settings-title">Settings</h2>
+          <label class="settings-search">
+            <Icon name="search" size={14} />
+            <input
+              ref={search} type="text" value={query} placeholder="Search settings" aria-label="Search settings"
+              autoComplete="off" spellcheck={false} onInput={(e) => setQuery(e.currentTarget.value)}
+            />
+          </label>
+          <ul class="settings-tabs" style={{ "--at": at }} onKeyDown={onNavKey}>
+            {sections.map((x, i) => {
+              const on = x.id === current.id && !searching;
+              return (
+                <li key={x.id}>
+                  <button
+                    type="button" class={`settings-tab${on ? " is-on" : ""}`} data-section={i}
+                    aria-current={on ? "true" : undefined} onClick={() => show(x.id)}
+                  >
+                    <Icon name={x.icon} size={15} /><span>{x.title}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {!payload ? <p class="settings-none">The agent's settings appear once it is running.</p> : null}
+        </nav>
+        <div class={`settings-pane${moves ? " is-moved" : ""}`} key={searching ? "search" : `${current.id}:${moves}`}>
+          <header class="settings-pane-head">
+            <h3 class="settings-pane-title">{searching ? "Search" : current.title}</h3>
+            <p class="settings-pane-desc" role={searching ? "status" : undefined}>
+              {!searching ? current.description : found.length ? "Matches from every section." : `No settings match "${query.trim()}".`}
+            </p>
+          </header>
+          <div class="settings-scroll" ref={scroller}>
+            {searching && lookFound ? <Appearance /> : null}
+            {searching
+              ? found.map((f) => (
+                <section key={f.section.id} class="set-found" aria-label={f.section.title}>
+                  <h4 class="set-found-name"><Icon name={f.section.icon} size={14} /><span>{f.section.title}</span></h4>
+                  {f.rows.length ? <div class="set-rows">{f.rows.map((s) => <Row key={s.id} s={s} />)}</div> : null}
+                  {f.about ? <About /> : null}
+                </section>
+              ))
+              : current.title === DESKTOP ? <><Graphics /><About /></>
+              : current.title === INTERFACE ? <><Appearance />{subGroups(current.rows).map((g, _i, all) => (
+                <section key={g.name} class="set-sub" aria-label={g.name}>
+                  {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
+                  <div class="set-rows">{g.rows.map((s) => <Row key={s.id} s={s} />)}</div>
+                </section>
+              ))}</>
+              : subGroups(current.rows).map((g, _i, all) => (
+                <section key={g.name} class="set-sub" aria-label={g.name}>
+                  {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
+                  <div class="set-rows">{g.rows.map((s) => <Row key={s.id} s={s} />)}</div>
+                </section>
+              ))}
+          </div>
+        </div>
+        <button type="button" class="icon-button settings-close" aria-label="Close settings" title="Close settings (Esc)" onClick={close}>
           <Icon name="x" />
         </button>
-      </PageHead>
-      <div class="scroll" ref={scroller}>
-        <div class="column settings">
-          <h1 class="page-title">Settings</h1>
-          {!payload ? <p class="settings-none">Settings load once the agent is running.</p> : null}
-          {(payload?.groups ?? []).filter((g) => list.some((s) => s.group === g)).map((g, i) => {
-            const rows = list.filter((s) => s.group === g);
-            return (
-              <section key={g} class="set-group" aria-label={g} style={{ "--i": i }}>
-                <h2 class="set-group-name">{g}</h2>
-                {rows.map((s) => <Row key={s.id} s={s} />)}
-              </section>
-            );
-          })}
-          <About />
+      </div>
+    </div>
+  );
+}
+
+const INTERFACE = "Interface";
+const APPEARANCE_WORDS = /theme|appearance|dark|light|white|winter|snow|look|colou?r|christmas|holiday|weihnacht|schnee|hell|dunkel/i;
+const THEME_HINT: Record<Theme, string> = {
+  dark: "The original: a calm dark room for long sessions",
+  light: "Warm paper and dark ink, for bright rooms",
+  winter: "A clear winter night with snow that plays with your pointer",
+};
+
+/** The app's look: the theme, and the snow that comes with Winter. Kept in this window, not in the agent. */
+function Appearance(): JSX.Element {
+  const t = theme.value;
+  return (
+    <section class="set-sub" aria-label="Appearance">
+      <h4 class="set-sub-name">Appearance</h4>
+      <div class="set-rows">
+        <div class="set-row" data-setting="theme">
+          <div class="set-text">
+            <span class="set-label" id="set-theme">Theme</span>
+            <span class="set-hint">{THEME_HINT[t]}</span>
+          </div>
+          <div class="set-control">
+            <Segments choices={THEMES} cur={t} labelId="set-theme" pick={(c) => setTheme(c as Theme)} labelOf={(c) => THEME_LABEL[c as Theme]} />
+          </div>
+        </div>
+        {t === "winter" ? (
+          <div class="set-row" data-setting="snow">
+            <div class="set-text">
+              <span class="set-label" id="set-snow">Snowfall</span>
+              <span class="set-hint">Flakes drift around your pointer, settle on the message box and shake off as you type. Off with animations off.</span>
+            </div>
+            <div class="set-control">
+              <button
+                type="button" role="switch" aria-checked={snow.value} aria-labelledby="set-snow"
+                class={`switch${snow.value ? " is-on" : ""}`} onClick={() => setSnow(!snow.value)}
+              >
+                <span class="switch-knob" />
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+const RUNNING_LABEL = { hybrid: "the graphics card moves, the CPU draws", software: "all drawn by the CPU", gpu: "all on the graphics card" } as const;
+
+/** How the window draws: smooth motion on the graphics card, or everything in software. Applies at the next start. */
+function Graphics(): JSX.Element | null {
+  const d = display.value;
+  const [error, setError] = useState<string | null>(null);
+  if (!d) return null;
+  const restart = needsRestart(d);
+  return (
+    <section class="set-sub" aria-label="Display">
+      <h4 class="set-sub-name">Display</h4>
+      <div class="set-rows">
+        <div class="set-row" data-setting="gpu">
+          <div class="set-text">
+            <span class="set-label" id="set-gpu">Smooth animations</span>
+            <span class="set-hint">
+              The graphics card moves and fades what is on screen; text is still drawn by the CPU. Off saves about 100 MB of memory but can stutter on slower computers.
+            </span>
+            {d.forced ? <span class="set-hint">LOCALCODE_GPU decides this right now.</span> : null}
+            {error ? <span class="set-error" role="alert">{error}</span> : null}
+          </div>
+          <div class="set-control">
+            <button
+              type="button" role="switch" aria-checked={d.gpu} aria-labelledby="set-gpu" disabled={d.forced}
+              class={`switch${d.gpu ? " is-on" : ""}`} onClick={() => void setGpu(!d.gpu).then(setError)}
+            >
+              <span class="switch-knob" />
+            </button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text" role="status">
+            <span class="set-label">Now</span>
+            <span class="set-hint">{restart ? "Takes effect when LocalCode starts again." : `Running with ${RUNNING_LABEL[d.running]}.`}</span>
+          </div>
+          {restart ? (
+            <div class="set-control">
+              <button type="button" class="button-quiet" onClick={restartApp}>Restart now</button>
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
   );
 }
 
-/** The last group: which app and which agent this is, and the version notice while it stands. */
+/** Desktop's part: which app and which agent this is, the app's updates, and the version notice while it stands. */
 function About(): JSX.Element {
   const { running, expected } = agentVersions.value;
   const agent = !running ? "Not known yet" : expected && expected !== running ? `${running}, built for ${expected}` : running;
@@ -92,23 +329,25 @@ function About(): JSX.Element {
   // Read here, the notice has been seen as much as in its banner.
   useEffect(() => { if (notice) markVersionNoticeShown(); }, [notice]);
   return (
-    <section class="set-group about" aria-label="About">
-      <h2 class="set-group-name">About</h2>
-      <div class="set-row">
-        <span class="set-label">LocalCode Desktop</span>
-        <span class="set-value micro">{appVersion}</span>
-      </div>
-      <div class="set-row">
-        <span class="set-label">Agent</span>
-        <span class="set-value micro">{agent}</span>
-      </div>
-      {bundledAgentCommit ? (
+    <section class="set-sub about" aria-label="About">
+      <h4 class="set-sub-name">About</h4>
+      <div class="set-rows">
         <div class="set-row">
-          <span class="set-label">Agent commit</span>
-          <span class="set-value micro" title={bundledAgentCommit}>{shortCommit(bundledAgentCommit)}</span>
+          <span class="set-label">LocalCode Desktop</span>
+          <span class="set-value micro">{appVersion}</span>
         </div>
-      ) : null}
-      <UpdateRow />
+        <div class="set-row">
+          <span class="set-label">Agent</span>
+          <span class="set-value micro">{agent}</span>
+        </div>
+        {bundledAgentCommit ? (
+          <div class="set-row">
+            <span class="set-label">Agent commit</span>
+            <span class="set-value micro" title={bundledAgentCommit}>{shortCommit(bundledAgentCommit)}</span>
+          </div>
+        ) : null}
+        <UpdateRow />
+      </div>
       {notice ? <p class="set-note about-note">{notice}</p> : null}
     </section>
   );

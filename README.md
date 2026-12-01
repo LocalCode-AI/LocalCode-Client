@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/source/app-icon.svg" width="96" alt="LocalCode Desktop app icon: a white L with a long foot on a dark rounded tile" />
+  <img src=".github/readme/logo-christmas.png" width="112" alt="The LocalCode Desktop icon for the holidays: the white L on its dark rounded tile, wearing a Santa hat" />
 </p>
 
 <h1 align="center">LocalCode Desktop</h1>
@@ -15,7 +15,12 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/hero.png" width="880" alt="LocalCode Desktop in the middle of a chat. The sidebar lists chats grouped by project folder. The chat asks to fix a crash when config.json has no port; below it, four tool steps on a thread (read src/config.ts, search for loadConfig, edit src/config.ts, run npm test), then the answer with a TypeScript code block, and the message box at the bottom." />
+  <b>&#10052;&#65039; Winter edition</b><br />
+  <sub>The pictures show the Winter theme, the holiday look with snow that comes on by itself in December. Dark and Light are one click away in Settings, see <a href="#themes">Themes</a>.</sub>
+</p>
+
+<p align="center">
+  <img src=".github/readme/hero.png" width="880" alt="LocalCode Desktop in the Winter theme, snow falling over a deep night blue, in the middle of a chat. The sidebar has the areas Chat, Code and Agents and lists project chats by folder (api-server, website). The chat asks to fix a crash when config.json has no port; below it, four tool steps on a thread (read src/config.ts, search for loadConfig, edit src/config.ts, run npm test), then the answer with a TypeScript code block, and the message box with a little snow on its top edge." />
 </p>
 
 ## What it is
@@ -29,15 +34,15 @@ LocalCode Desktop is a window for [LocalCode](https://github.com/LocalCode-AI/Lo
 Every turn hangs off one thread. The model's thinking, each read, search, edit and command, and the answer appear as they happen, each step with its result. An edit arrives as a diff in a permission card: **Allow** (Enter), **Always allow in this folder**, or **Deny** (Esc). Commands the agent counts as dangerous always ask first, unless you change that in Settings.
 
 <p align="center">
-  <img src=".github/readme/thread.gif" width="760" alt="A chat running live: the question appears, the agent thinks, reads src/config.ts and searches for loadConfig. A permission card opens with a diff that adds default values for port and host, the change is allowed, the tests run, and the answer streams in with a code block." />
+  <img src=".github/readme/thread.gif" width="760" alt="A chat running live in the Winter theme: the question appears, the agent thinks, reads src/config.ts and searches for loadConfig. A permission card opens with a diff that adds default values for port and host, the change is allowed, the tests run, and the answer streams in with a code block." />
 </p>
 
 ### Chats by project
 
-The sidebar groups chats by project folder, and a search field filters them. Ctrl+K (Cmd+K on macOS) opens a palette for chats, commands and settings, Ctrl+N starts a new chat and Ctrl+B hides the sidebar. Switching chats moves the old one out and the new one in, in the direction of the list, so you keep your place.
+The sidebar groups chats by project folder, and a search field filters them. Hover a chat for its menu: pin it to the top of its area, rename it, export it as Markdown, copy its folder path or delete it. Ctrl+K (Cmd+K on macOS) opens a palette for chats, commands and settings, Ctrl+N starts a new chat and Ctrl+B hides the sidebar. Switching chats moves the old one out and the new one in, in the direction of the list, so you keep your place.
 
 <p align="center">
-  <img src=".github/readme/chat-switch.gif" width="760" alt="Switching between two chats in the api-server folder. The first chat slides up and out as the second comes in from below; switching back reverses the direction." />
+  <img src=".github/readme/chat-switch.gif" width="760" alt="Switching between two chats in the api-server folder, in the Winter theme. Fix the crash slides out as Rate limit the login route comes in, and switching back reverses the direction." />
 </p>
 
 ### The message box
@@ -46,26 +51,55 @@ Type `@` to mention a file from the project, `/` for commands and skills, or att
 
 ### Skills and settings
 
-The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings has everything the agent can be configured with: the model server and its address, the model, temperature, answer length, how tools are called, dangerous commands, trusted folders, animations and the update check. Settings > About shows the app's version and the agent's, and checks for updates.
+The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings opens as a dialog over the chat, with a section for each part (Model and server, Agent, Interface, Integrations, Desktop), small groups inside each section and a search across all of them. It has everything the agent can be configured with: the model server and its address, the model, temperature, answer length, how tools are called, dangerous commands, trusted folders, animations and the update check. Settings > Desktop shows the app's version and the agent's, and checks for updates.
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/readme/skills.png" alt="The Skills page: three of your own skills (commit-message, test-first, deploy-notes) and one project skill (release-notes), each with a description and an on/off switch." /></td>
-    <td width="50%"><img src=".github/readme/settings.png" alt="The Settings page: model and server settings with Ollama selected at localhost:11434, the model qwen3-coder:30b, temperature, answer length and tool calls, then agent settings with dangerous commands and one trusted folder." /></td>
+    <td width="50%"><img src=".github/readme/skills.png" alt="The Skills page in the Winter theme: three of your own skills (commit-message, test-first, deploy-notes) and one project skill (release-notes), each with a description and an on/off switch." /></td>
+    <td width="50%"><img src=".github/readme/settings.png" alt="Settings as a dialog over the chat: sections on the left (Model and server, Agent, Interface, Integrations, Desktop) with a search field, and the Interface section on the right with Appearance (the theme, set to Winter, and the Snowfall switch), Motion and Updates." /></td>
   </tr>
 </table>
+
+### Themes
+
+Settings > Interface > Appearance has three themes: **Dark**, the original; **Light**, warm paper with dark ink; and **Winter**, a clear winter night with a festive greeting and snow on the logo. Winter is the default from December to Epiphany unless you picked another. Its snow plays along: flakes make room for your pointer and a quick move blows them away, a click whirls a few up, snow settles on the message box and shakes off as you type, and sending blows it away. Snowfall has its own switch, stops with animations off and pauses while the window is hidden.
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/readme/theme-dark.png" alt="The Dark theme, the original look: a calm dark room with the chat with Claude Code and its steps on the thread." /></td>
+    <td width="50%"><img src=".github/readme/theme-light.png" alt="The Light theme: warm white paper and dark text, the same chat with Claude Code and its steps on the thread." /></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src=".github/readme/winter.gif" width="760" alt="Winter theme: the pointer sweeps through the falling snow and the flakes make room for it, a click whirls some up, typing Merry Christmas shakes snow off the message box and sending blows the rest away while Claude Code answers." />
+</p>
 
 ### A short intro
 
 At launch the L of the logo draws itself, the name comes in, and both settle onto the sidebar while the app appears underneath. It never blocks: the app is ready from the first frame. Animations follow the system's reduced motion setting and can be turned off in Settings.
 
 <p align="center">
-  <img src=".github/readme/intro.gif" width="640" alt="The launch animation: a vertical line draws the L, the name LocalCode and the line Your code, on your machine fade in, then the logo shrinks onto the sidebar as the app fades in." />
+  <img src=".github/readme/intro.gif" width="640" alt="The launch animation in the Winter theme: a vertical line draws the L, the name LocalCode and the line Your code, on your machine fade in, then the logo moves onto the sidebar as the app fades in under the falling snow." />
 </p>
 
 ### Agents that talk to each other
 
-The LocalCode agent includes a hub that only listens on your own computer. Chats can list the other chats, send one a prompt and read its answer, and other coding agents (Claude Code, Codex, Gemini CLI, opencode) can join through `localcode agents`. Each chat still asks its own user before it runs tools. The desktop app has no view for this yet; it is a capability of the agent and the CLI.
+The Agents area, next to Chat and Code, holds your chats with other coding agents: Claude Code, Codex, Gemini CLI and opencode. Pick one, pick a folder, and it opens in the same chat window as LocalCode's own chats, with its steps, diffs and permission cards. Each agent shows whether it is installed and what it needs, and its chats stay in the list after a restart. Where an agent can pick up its own session again, it remembers the conversation too.
+
+The agents talk to each other. Each one LocalCode starts gets tools to list the others, message one and read its answer, so Claude Code can hand Codex a review and wait for the result. The message shows up in the other agent's chat, marked with who sent it, and it never comes with your permission: the other agent still asks you before it changes anything.
+
+<p align="center">
+  <img src=".github/readme/agents.gif" width="760" alt="Claude Code gets the task to make the health route report degraded and to ask Codex for a review. It reads and edits the file, calls agent_send codex, gets the review back, adds the log line Codex asked for and answers. Then the Codex chat opens: the message from claude is there, with Codex reading the file and writing its review. Winter theme." />
+</p>
+
+Under each agent, "found on this computer" lists every Claude Code and Codex session still on your disk, from the terminal, the Claude desktop app or an editor, with the ones still open marked green. The sidebar search finds them too. A click opens one here with its whole history, and your next message continues it.
+
+<p align="center">
+  <img src=".github/readme/sessions.gif" width="760" alt="The Agents area lists sessions found on this computer under Claude Code and Codex, marked cli or app and with their age. A click on Speed up the checkout page opens it with its prompt, steps and answer; then a search for flaky finds Fix the flaky login test, which opens the same way. Winter theme." />
+</p>
+
+The LocalCode agent also includes a hub that only listens on your own computer. Chats can list the other chats, send one a prompt and read its answer, and other coding agents can join through `localcode agents`. The sidebar shows who is running under "on this computer". Each chat still asks its own user before it runs tools.
 
 ## Download and install
 
@@ -95,7 +129,7 @@ LocalCode updates itself from the releases of this repository. At start, at most
 - **A newer version** shows a quiet banner: "LocalCode v0.1.1 is available", with "What's new" (the release notes), "Update" and "Later". Later hides that version until a newer one comes out.
 - **Update** downloads it, with the progress in the banner, and checks its signature. The app only installs updates signed with the LocalCode release key, whose public half is built into it. The signature also names the version it was made for, so an older release cannot be passed off as a newer one. An update that fails the check is not installed ("The update could not be verified and was not installed."). A download that gets no data for a minute is cancelled, and the banner offers "Try again".
 - **Restart now** stops running tasks the same way closing the window does, then starts the new version. On Windows the installer runs at that restart and only shows a progress window. Later on a downloaded Windows update hides it until the next start and lets go of the download, so Update downloads it again. On macOS and Linux the update is put in place before the restart, so the open window keeps working until then; installing the `.deb` asks for your password.
-- **Settings > About** says whether LocalCode is up to date and has "Check for updates", which also works with the automatic check off. An automatic check that cannot reach GitHub stays silent and tries again at the next start; "Check for updates" says what went wrong.
+- **Settings > Desktop** says whether LocalCode is up to date and has "Check for updates", which also works with the automatic check off. An automatic check that cannot reach GitHub stays silent and tries again at the next start; "Check for updates" says what went wrong.
 
 ## Privacy and resources
 
@@ -142,7 +176,7 @@ LOCALCODE_AGENT_JS=$PWD/scripts/mock-agent.mjs npm run bridge
 2. The agent bundled in the app's resources.
 3. A global npm install of `localcode-agent`. Only a build without a bundle gets this far: a debug build, or a release built with `LOCALCODE_ALLOW_NO_AGENT=1`.
 
-The app compares the agent's version with the bundled `VERSION` it was built with. When both are release versions and they differ (usually because of `LOCALCODE_AGENT_JS`), the agent keeps running and the app shows a quiet notice in the banner area and in Settings > About, once for each pair of versions. An agent from before the desktop app has no `acp` mode and exits at once; the app then says that this LocalCode is too old.
+The app compares the agent's version with the bundled `VERSION` it was built with. When both are release versions and they differ (usually because of `LOCALCODE_AGENT_JS`), the agent keeps running and the app shows a quiet notice in the banner area and in Settings > Desktop, once for each pair of versions. An agent from before the desktop app has no `acp` mode and exits at once; the app then says that this LocalCode is too old.
 
 ### Bundling the agent
 
@@ -222,9 +256,9 @@ Most of what is left is a floor. WebView2 needs a browser process (about 34 MB),
 
 The current visual design (type, motion and the chat switch) came later. Measured the same way, with four chat switches added, the total is 151 to 156 MB. The extra few MB sit in the page's renderer and are mostly caches the engine gives back under memory pressure; no single effect owns them.
 
-The WebView2 flags are set in `src-tauri/src/lib.rs` when the main window is built. Setting our own flags replaces Tauri's defaults, so the app repeats them: `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`, copied from Tauri 2.12. Check them again when Tauri is updated.
+The WebView2 flags are set in `src-tauri/src/display.rs` when the main window is built. Setting our own flags replaces Tauri's defaults, so the app repeats them: `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`, copied from Tauri 2.12. Check them again when Tauri is updated.
 
-To keep the GPU, start the app with the environment variable `LOCALCODE_GPU=1`. The window then gets only Tauri's default flags, which costs about 55 MB more private memory. Typing with an IME (for example Japanese or Chinese input) has not been tested with software rendering.
+The numbers above are for software rendering. Since all of it ran on the CPU, animations could stutter on slower computers and high-DPI screens, so the app now starts with **Smooth animations** on (Settings > Desktop > Display): the graphics card moves and fades the finished layers, while text and surfaces are still drawn by the CPU (`--disable-gpu-rasterization`). That adds a GPU process and costs about 95 MB more private memory (about 212 MB instead of 115 MB for the app and WebView2, without the agent). With the setting off, the app draws everything in software as before, and the reveals and the chat switch run without blur, which the CPU would otherwise draw every frame. The choice applies at the next start; Settings offers "Restart now". The environment variable `LOCALCODE_GPU` overrides the setting: `1` keeps only Tauri's default flags (everything on the graphics card, about 233 MB), `0` forces software rendering. Typing with an IME (for example Japanese or Chinese input) has not been tested with software rendering.
 
 </details>
 

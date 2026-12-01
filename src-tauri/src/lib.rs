@@ -1,4 +1,5 @@
 mod agent;
+mod display;
 mod update;
 
 use std::io::Write;
@@ -12,9 +13,6 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, State, WebviewWindow
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_window_state::StateFlags;
 
-/// Tauri's own default WebView2 flags, copied from tauri 2.12 (wry). Passing
-/// our own flags replaces them, so they are repeated here.
-const TAURI_DEFAULT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -34,7 +32,10 @@ pub fn run() {
             update::update_check,
             update::update_download,
             update::update_restart,
-            update::update_discard
+            update::update_discard,
+            display::display_get,
+            display::display_set,
+            app_restart
         ])
         .setup(|app| {
             #[cfg(desktop)]
@@ -46,7 +47,9 @@ pub fn run() {
             // Overlay); Windows and Linux get no system frame and the app draws the controls.
             config.decorations = cfg!(target_os = "macos");
             let mut window = WebviewWindowBuilder::from_config(app.handle(), &config)?;
-            if let Some(args) = browser_args() {
+            let mode = display::startup_mode(app.handle());
+            app.manage(display::Running(mode));
+            if let Some(args) = display::browser_args(mode) {
                 window = window.additional_browser_args(&args);
             }
             window.build()?;
@@ -91,6 +94,8 @@ pub(crate) enum Then {
     Exit,
     /// Install the downloaded update where that waits for the restart (Windows), then restart.
     Update,
+    /// Start again (a setting that only applies at start changed).
+    Restart,
 }
 
 /// The window goes at once; the agent gets session/cancel for running turns (from the webview),
@@ -116,6 +121,7 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, then: Then) {
         app.state::<agent::Agent>().stop();
         match then {
             Then::Exit => app.exit(0),
+            Then::Restart => app.request_restart(),
             Then::Update => match update::apply(&app) {
                 // A coded exit request, which the run loop lets through, then the new version starts.
                 Ok(()) => app.request_restart(),
@@ -134,6 +140,12 @@ fn reopen<R: Runtime>(app: &AppHandle<R>, reason: String) {
         let _ = window.set_focus();
     }
     let _ = app.emit("update://failed", reason);
+}
+
+/// Closes like the window's close button (chats are saved, the agent stops), then starts again.
+#[tauri::command]
+fn app_restart<R: Runtime>(app: AppHandle<R>) {
+    close(&app, Then::Restart);
 }
 
 #[tauri::command]
@@ -225,15 +237,6 @@ fn with_md_extension(path: PathBuf) -> PathBuf {
 /// still had the system's title bar would bring that bar back over the app's own.
 pub(crate) fn window_state_flags() -> StateFlags {
     StateFlags::all() - StateFlags::DECORATIONS
-}
-
-/// Software rendering keeps WebView2 about 55 MB smaller at idle. LOCALCODE_GPU=1
-/// keeps the GPU, with only Tauri's default flags.
-fn browser_args() -> Option<String> {
-    if std::env::var("LOCALCODE_GPU").is_ok_and(|v| v == "1") {
-        return None;
-    }
-    Some(format!("{TAURI_DEFAULT_BROWSER_ARGS} --disable-gpu --in-process-gpu"))
 }
 
 fn in_background(window: &tauri::Window) -> bool {

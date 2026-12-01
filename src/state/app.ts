@@ -2,14 +2,15 @@ import { signal, type Signal } from "@preact/signals";
 import { AcpClient, AGENT_STOPPED } from "../acp/client";
 import { createTransport, onAppClosing, type Transport } from "../acp/transport";
 import type {
-  AvailableCommand, ChatKind, ChatMode, ChatSummary, ContentBlock, LocalcodeInfo, ModelList, NewSessionResult, PermissionOutcome, PromptResult, SettingsPayload,
+  AgentKind, AgentKindInfo, AvailableCommand, ChatKind, ChatMode, ChatSummary, ContentBlock, LocalcodeInfo, ModelList, NewSessionResult, PermissionOutcome, PromptResult, SettingsPayload,
 } from "../acp/types";
 import {
   addNotice, addUser, applyUpdate, clearPermission, emptyChat, endTurn, requestPermission, type ChatState,
 } from "./chat";
-import { chatKind } from "./group";
+import { chatArea, chatKind } from "./group";
 import { PermissionResolvers } from "./permissions";
 import { setAreaValue } from "./ui";
+import { loadDisplay } from "./display";
 import { initUpdates } from "./update";
 
 export type Page = "chat" | "settings" | "skills" | "agents";
@@ -40,6 +41,8 @@ export const bundledAgentCommit: string | null = import.meta.env.VITE_AGENT_COMM
 export const loadingChats = signal<ReadonlySet<string>>(new Set());
 /** False until the first connection is done: what shows then is not news, so it does not animate. */
 export const booted = signal(false);
+/** The other agents the app can open chats with; empty until the agent lists them (an older one never does). */
+export const agentKinds = signal<AgentKindInfo[]>([]);
 
 let client: AcpClient | null = null;
 let transport: Transport | null = null;
@@ -181,6 +184,7 @@ export async function start(): Promise<void> {
   booted.value = true;
   // The app's own update (GitHub, src/state/update.ts), never the agent's npm check: the bundled
   // agent updates with the app. Off when the update check setting is; unknown counts as on.
+  void loadDisplay();
   void initUpdates({
     autoCheck: settings.value?.settings.find((s) => s.id === "updateCheck")?.on !== false,
     // A failed update restart brought the window back with the agent stopped.
@@ -284,12 +288,14 @@ export async function refresh(): Promise<void> {
   const c = ready();
   if (!c) return;
   try {
-    const [list, st, ml] = await Promise.all([
+    const [list, st, ml, kinds] = await Promise.all([
       c.request<ChatSummary[]>("_localcode/chats/list"),
       c.request<SettingsPayload>("_localcode/settings/get"),
       c.request<ModelList>("_localcode/models/list").catch(() => null),
+      c.request<AgentKindInfo[]>("_localcode/agents/kinds").catch(() => [] as AgentKindInfo[]),
     ]);
     chats.value = list;
+    agentKinds.value = Array.isArray(kinds) ? kinds : [];
     settings.value = st;
     models.value = ml ?? noModels();
   } catch (e) {
@@ -297,19 +303,25 @@ export async function refresh(): Promise<void> {
   }
 }
 
-/** A project chat in `cwd`, or without one a quick chat: no folder, no file or shell access. */
-export async function newChat(cwd?: string): Promise<string | null> {
+/**
+ * A project chat in `cwd`, or without one a quick chat: no folder, no file or shell access. With
+ * `agent`, a chat in `cwd` with that agent (Claude Code, Codex, ...), which LocalCode passes on.
+ */
+export async function newChat(cwd?: string, agent?: AgentKind): Promise<string | null> {
   const c = ready();
   if (!c) return null;
   const kind: ChatKind = cwd ? "code" : "chat";
   try {
-    const r = await c.request<NewSessionResult>("session/new", cwd
-      ? { cwd, mcpServers: [] }
-      : { mcpServers: [], _meta: { localcode: { kind } } });
+    const r = await c.request<NewSessionResult>("session/new", agent && cwd
+      ? { cwd, mcpServers: [], _meta: { localcode: { agent } } }
+      : cwd
+        ? { cwd, mcpServers: [] }
+        : { mcpServers: [], _meta: { localcode: { kind } } });
     chatState(r.sessionId).value = emptyChat(r.modes.currentModeId);
     loaded.add(r.sessionId);
-    chats.value = [{ id: r.sessionId, title: "New chat", cwd: cwd ?? "", mode: r.modes.currentModeId, kind, updatedAt: Date.now() }, ...chats.value];
-    setAreaValue(kind);
+    const summary: ChatSummary = { id: r.sessionId, title: "New chat", cwd: cwd ?? "", mode: r.modes.currentModeId, kind, updatedAt: Date.now(), ...(agent ? { agent } : {}) };
+    chats.value = [summary, ...chats.value];
+    setAreaValue(chatArea(summary));
     activeId.value = r.sessionId;
     page.value = "chat";
     return r.sessionId;
@@ -351,10 +363,15 @@ async function replay(id: string): Promise<void> {
   }
 }
 
+/** The next open of `id` loads it from the agent again (its transcript changed there). */
+export function reloadOnOpen(id: string): void {
+  loaded.delete(id);
+}
+
 /** Opens a chat in its own area, wherever it was picked (the palette, a link). */
 export async function openChat(id: string): Promise<void> {
   const summary = chats.value.find((x) => x.id === id);
-  if (summary) setAreaValue(chatKind(summary));
+  if (summary) setAreaValue(chatArea(summary));
   activeId.value = id;
   page.value = "chat";
   if (!loaded.has(id)) await loadChat(id);

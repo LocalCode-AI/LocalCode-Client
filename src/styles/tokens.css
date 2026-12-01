@@ -30,4 +30,78 @@
   --radius-inline: 8px;
   /* The empty state's ghost word: architecture, not text. */
   --ghost: rgb(236 237 239 / .035);
+  /* The foreground as channels, for the few washes and edges drawn at a share of it. */
+  --fg-rgb: 236 237 239;
+  /* What dims the app behind a dialog. */
+  --scrim: rgb(5 7 10 / .62);
+  /* The text on a filled red button (close the window). */
+  --on-red: #fff;
+  /* Key hints (kbd) on the filled blue button. */
+  --on-blue-hint: #1C3557;
+}
+
+/* ── Light: warm paper, ink-dark text; every accent darkened to keep AA on the paper. ── */
+:root[data-theme="light"] {
+  --bg: #FBFAF8;
+  --panel: #EFEEEA;
+  --text-bright: #15171C;
+  --text: #2A2D33;
+  --text-muted: #50555E;
+  --text-dim-raised: #60656E;  /* AA on --panel */
+  --text-dim: #666B74;         /* AA on --bg (5.2:1) */
+  --text-faint: #9A9EA6;
+  --text-ghost: #C3C5CA;
+  --blue: #1B64C6;             /* AA on --bg (5.5:1) and on --panel (4.9:1) */
+  --blue-soft: #2C5FA8;
+  --blue-dim: #D5E5FA;
+  --green: #22753B;
+  --red: #C13A3A;
+  --brass: #8E600F;
+  --rose: #AC3A5D;
+  --code: #6A47B3;
+  --border: #E3E1DB;
+  --hover: #F1F0EC;
+  --ink: #FFFFFF;
+  --ink-edge: rgb(21 23 28 / .09);
+  --ink-light: inset 0 1px 0 rgb(255 255 255 / .9);
+  --ink-shadow: 0 18px 40px -18px rgb(20 24 31 / .22), 0 2px 8px rgb(20 24 31 / .06);
+  --ghost: rgb(21 23 28 / .04);
+  --fg-rgb: 21 23 28;
+  --scrim: rgb(28 30 36 / .28);
+  --on-blue-hint: #E6EFFC;     /* AA on --blue (5:1) */
+}
+
+/* ── Winter: a clear winter night. Deep blue instead of black, frost-white text, ice blue for
+   what is active, candle gold for what waits on you, pine green and berry red. ── */
+:root[data-theme="winter"] {
+  --bg: #0A111E;
+  --panel: #18233A;
+  --text-bright: #F2F6FC;
+  --text: #D7E0EE;
+  --text-muted: #A7B4C8;
+  --text-dim-raised: #8D9BB1;  /* AA on --panel */
+  --text-dim: #8796AD;         /* AA on --bg (6:1) */
+  --text-faint: #5B6A83;
+  --text-ghost: #3B4962;
+  --blue: #7CC4FF;
+  --blue-soft: #B6DEFF;
+  --blue-dim: #1B3A5E;
+  --green: #7FD3A0;
+  --red: #F2737C;
+  --brass: #F3C66C;
+  --rose: #F29BB5;
+  --code: #CDB8F0;
+  --border: #233049;
+  --hover: #121C2E;
+  --ink: #101A2B;
+  --ink-edge: rgb(220 235 255 / .09);
+  --ink-light: inset 0 1px 0 rgb(220 235 255 / .06);
+  --ink-shadow: 0 18px 40px -18px rgb(0 4 12 / .75), 0 2px 8px rgb(0 4 12 / .2);
+  --ghost: rgb(220 235 255 / .045);
+  --fg-rgb: 226 236 250;
+  --scrim: rgb(3 7 15 / .62);
+  --on-blue-hint: #1B3A5E;
+  /* Winter only: the snow, and the candle light of the season's touches. */
+  --snow: 240 246 255;
+  --candle: #F3C66C;
 }

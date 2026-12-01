@@ -69,7 +69,7 @@ const rows = () => [...root.querySelectorAll<HTMLElement>(".agent-row")];
 
 describe("the agents group", () => {
   it("lists the other agents under a mono label, with a knot in each state and the kind of a foreign agent", () => {
-    expect(root.querySelector(".side-agents .side-group-name")?.textContent).toBe("agents");
+    expect(root.querySelector(".side-agents .side-group-name")?.textContent).toBe("on this computer");
     // This app's own chat is in the chat list already.
     expect(rows().map((r) => r.querySelector(".side-row-title")!.textContent)).toEqual(["backend", "notes", "claude", "codex"]);
     expect(rows().map((r) => r.querySelector(".agent-knot")!.className)).toEqual([
@@ -82,7 +82,7 @@ describe("the agents group", () => {
 
   it("is gone with the hub off, and says so when nobody else is there", async () => {
     await act(async () => { list = { agents: [list.agents[0]], self: list.self }; await agents.loadAgents(); });
-    expect(root.querySelector(".side-agents-none")?.textContent).toBe("No other agents on this computer.");
+    expect(root.querySelector(".side-agents-none")?.textContent).toBe("No other agents running.");
     await act(async () => { app.settings.value = hub(false); await tick(); });
     expect(root.querySelector(".side-agents")).toBe(null);
   });

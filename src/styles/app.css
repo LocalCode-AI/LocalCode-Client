@@ -29,7 +29,7 @@
 }
 .button-primary { border: 0; background: var(--blue); color: var(--bg); font-weight: 600; }
 .button-primary:hover { background: var(--blue-soft); }
-.button-primary kbd { color: var(--blue-dim); font-weight: 600; }
+.button-primary kbd { color: var(--on-blue-hint); font-weight: 600; }
 .button-quiet { border: 1px solid var(--border); background: none; color: var(--text); }
 .button-quiet:hover { background: var(--hover); color: var(--text-bright); }
 .button-quiet kbd { color: var(--text-dim); }
@@ -103,14 +103,15 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .side-row { position: relative; isolation: isolate; transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
-.side-row:hover { background: var(--hover); color: var(--text); }
+/* The row stays lit while the pointer is on its more button, which lies over it. */
+.side-row:hover, .side-item:hover > .side-row, .side-item.is-menu-open > .side-row { background: var(--hover); color: var(--text); }
 /* A soft light that follows the pointer inside the row (useSpotlight in Sidebar.tsx). */
 .side-row::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(160px circle at var(--sx, 50%) var(--sy, 50%), rgb(236 237 239 / .04), transparent 70%);
+  background: radial-gradient(160px circle at var(--sx, 50%) var(--sy, 50%), rgb(var(--fg-rgb) / .04), transparent 70%);
   opacity: 0; transition: opacity var(--dur-1) var(--ease-out);
 }
-.side-row:hover::before { opacity: 1; }
+.side-row:hover::before, .side-item:hover > .side-row::before { opacity: 1; }
 /* The active background is one indicator that slides between rows (Sidebar.tsx). */
 .side-row.is-active { color: var(--text-bright); }
 .side-indicator {
@@ -124,6 +125,24 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .side-row-new > * { min-height: 0; overflow: hidden; }
 .side-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-row-time { flex-shrink: 0; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+/* A chat row and its more button (ChatRow in Sidebar.tsx). The button lies over the row's right end,
+   where the time or the dot is; the two cross-fade while the row is hovered, has the keyboard's
+   focus or has its menu open. The end keeps at least the button's width, so no title runs under it. */
+.side-item { position: relative; }
+.side-row-end {
+  flex-shrink: 0; min-width: 24px; display: flex; align-items: center; justify-content: flex-end;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.side-more {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.side-item:hover .side-more, .side-item.is-menu-open .side-more, .side-item:has(:focus-visible) .side-more { opacity: 1; }
+.side-item:hover .side-row-end, .side-item.is-menu-open .side-row-end, .side-item:has(:focus-visible) .side-row-end { opacity: 0; }
+/* On the row's own hover colour, the button's hover is a step lighter, like a menu item's. */
+.side-more:hover, .side-item.is-menu-open .side-more { background: var(--border); color: var(--text-bright); }
+/* A pinned chat: a small pin before its title. */
+.side-row-pin { display: inline-flex; flex-shrink: 0; margin-right: -4px; color: var(--text-dim); }
 .side-none { margin: 12px 8px; font-size: 13px; color: var(--text-dim); }
 /* Search matches in the other area: one quiet line that goes there. */
 .side-elsewhere {
@@ -148,7 +167,7 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .rename-input:focus-visible { outline: none; }
 
 .row-menu {
-  position: fixed; z-index: 40; min-width: 160px; padding: 4px;
+  position: fixed; z-index: 40; min-width: 184px; padding: 4px;
   display: flex; flex-direction: column;
   transform-origin: 0 0;
   animation: pop-in var(--dur-2) var(--spring) backwards;
@@ -157,7 +176,10 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .row-menu button { height: 30px; padding: 0 10px; text-align: left; background: none; border: 0; border-radius: var(--radius-inline); font-size: 13px; color: var(--text); }
 .row-menu button:hover, .row-menu button:focus-visible { background: var(--border); color: var(--text-bright); outline: none; }
 .row-menu button.danger { color: var(--red); }
-.row-menu-question { margin: 0; padding: 4px 10px 2px; font-size: 13px; line-height: 20px; color: var(--text-bright); }
+.row-menu-sep { height: 1px; margin: 4px 6px; background: var(--ink-edge); }
+/* Delete asks in its own place: the question, then Yes and No; it fades in where Delete was. */
+.row-menu-confirm { display: flex; align-items: center; gap: 2px; animation: fade-in var(--dur-2) var(--ease-out) backwards; }
+.row-menu-ask { flex: 1; min-width: 0; padding: 0 6px 0 10px; font-size: 13px; line-height: 30px; color: var(--text-bright); white-space: nowrap; }
 
 /* ── Main area ───────────────────────────────────────────────────────────── */
 
@@ -234,8 +256,8 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 /* Inside the button: the window's edge would cut an outer ring off. */
 .win-button:focus-visible { outline-offset: -2px; }
 /* Close turns red like the system's, with a white glyph. */
-.win-close:hover { background: color-mix(in srgb, var(--red) 85%, transparent); color: #fff; }
-.win-close:active { background: color-mix(in srgb, var(--red) 70%, transparent); color: #fff; }
+.win-close:hover { background: color-mix(in srgb, var(--red) 85%, transparent); color: var(--on-red); }
+.win-close:active { background: color-mix(in srgb, var(--red) 70%, transparent); color: var(--on-red); }
 
 /* While another window has the focus the row goes quiet, as a system title bar does. */
 .window-blurred :is(.side-top, .chat-head) :is(.brand, .logo-mark, h1),
@@ -243,3 +265,24 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .window-blurred :is(.side-top, .chat-head) .quiet-button:not(:hover) :is(.icon, .model-name),
 .window-blurred .chat-head .menu-anchor .quiet-button:not(:hover),
 .window-blurred .win-button:not(:hover) { color: var(--text-dim); }
+
+/* ── Winter ─────────────────────────────────────────────────────────────────
+   The season's touches, only with the Winter theme: snow over the app (Snow.tsx, a canvas that
+   never takes a click), a little snow on the logo, a greeting above the greeting, and a faint
+   frost light at the top of the window. All of it is still: only the snow moves. */
+.snow { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+.logo-snow { display: none; }
+:root[data-theme="winter"] .logo-snow { display: inline; fill: rgb(var(--snow)); }
+:root[data-theme="winter"] body {
+  background:
+    radial-gradient(1100px 420px at 72% -8%, rgb(124 196 255 / .075), transparent 62%),
+    radial-gradient(700px 300px at 8% -6%, rgb(243 198 108 / .035), transparent 60%),
+    var(--bg);
+}
+:root[data-theme="winter"] .greeting::before {
+  content: "Happy holidays";
+  display: block; margin-bottom: 18px;
+  font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--candle);
+  animation: fade-in var(--dur-4) var(--ease-out) backwards;
+}

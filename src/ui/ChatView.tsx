@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ChatKind, ChatMode } from "../acp/types";
+import type { AgentKind, ChatKind, ChatMode } from "../acp/types";
 import { activeId, chats, chatState, loadingChats, models, renameChat, send, sentAttachments, setMode, setModel, settings } from "../state/app";
 import type { ChatState } from "../state/chat";
 import { chatKind } from "../state/group";
@@ -9,7 +9,7 @@ import { area, headerPicker, renameRequest } from "../state/ui";
 import { afterLeave, enterChat, switchPending } from "./chatSwitch";
 import { Composer } from "./Composer";
 import { decodeTitle } from "./decode";
-import { ChatHome, Empty, NoChat, QuickEmpty } from "./Empty";
+import { AgentsHome, agentName, ChatHome, Empty, NoChat, QuickEmpty } from "./Empty";
 import { baseName } from "./files";
 import { Icon } from "./Icon";
 import { AssistantStep, NoticeLine, UserMessage } from "./Message";
@@ -36,11 +36,11 @@ export function ChatView(): JSX.Element {
   const id = activeId.value;
   const summary = id ? chats.value.find((c) => c.id === id) : undefined;
   if (!id || !summary) {
-    if (area.value === "chat") {
+    if (area.value === "chat" || area.value === "agents") {
       return (
         <section class={`chat${enter}`}>
           <PageHead />
-          <ChatHome />
+          {area.value === "chat" ? <ChatHome /> : <AgentsHome />}
         </section>
       );
     }
@@ -52,28 +52,33 @@ export function ChatView(): JSX.Element {
       </section>
     );
   }
-  return <OpenChat id={id} title={summary.title} cwd={summary.cwd} kind={chatKind(summary)} enter={enter} />;
+  return <OpenChat id={id} title={summary.title} cwd={summary.cwd} kind={chatKind(summary)} agent={summary.agent} enter={enter} />;
 }
 
 const pickBlank = (s: ChatState) => s.items.length === 0 && !s.running;
 
-function OpenChat({ id, title, cwd, kind, enter }: { id: string; title: string; cwd: string; kind: ChatKind; enter: string }): JSX.Element {
+function OpenChat({ id, title, cwd, kind, agent, enter }: { id: string; title: string; cwd: string; kind: ChatKind; agent?: AgentKind; enter: string }): JSX.Element {
   // A chat with nothing in it yet: its composer comes in after the greeting.
   const blank = useChatField(id, pickBlank);
   // Only the transcript follows every streamed chunk; the rest reads the fields it needs (useChatField).
   // A quick chat has no folder: no folder in the header, no modes, no file completion.
   return (
     <section class={`chat${enter}${blank ? " chat-empty" : ""}${kind === "chat" ? " chat-quick" : ""}`} aria-label={title}>
-      <Header id={id} title={title} cwd={cwd} kind={kind} />
-      <Transcript key={id} id={id} cwd={cwd} kind={kind} />
-      <Composer cwd={cwd} kind={kind} centred={blank && kind === "chat"} />
+      <Header id={id} title={title} cwd={cwd} kind={kind} agent={agent} />
+      <Transcript key={id} id={id} cwd={cwd} kind={kind} agent={agent} />
+      <Composer cwd={cwd} kind={kind} agent={agent} centred={blank && kind === "chat"} />
     </section>
   );
 }
 
 const pickMode = (s: ChatState) => s.mode;
 
-function Header({ id, title, cwd, kind }: { id: string; title: string; cwd: string; kind: ChatKind }): JSX.Element {
+/** A chat with another agent: its name where LocalCode's chats have their mode and model, which are the agent's own. */
+function AgentBadge({ agent }: { agent: AgentKind }): JSX.Element {
+  return <span class="agent-badge" title={`This chat runs in ${agentName(agent)}`}><span class={`agent-mark agent-${agent}`} aria-hidden="true" />{agentName(agent)}</span>;
+}
+
+function Header({ id, title, cwd, kind, agent }: { id: string; title: string; cwd: string; kind: ChatKind; agent?: AgentKind }): JSX.Element {
   const mode = useChatField(id, pickMode);
   const [renaming, setRenaming] = useState(false);
   // The palette's "Rename chat".
@@ -100,7 +105,8 @@ function Header({ id, title, cwd, kind }: { id: string; title: string; cwd: stri
         {kind === "code" ? <span class="chat-head-folder" title={cwd} data-tauri-drag-region>{baseName(cwd)}</span> : null}
       </div>
       <div class="chat-head-tools" data-tauri-drag-region>
-        {kind === "code" ? (
+        {agent ? <AgentBadge agent={agent} /> : null}
+        {kind === "code" && !agent ? (
           <MenuButton
             open={headerPicker.value === "mode"} setOpen={(v) => (headerPicker.value = v ? "mode" : null)}
             items={modeItems} onPick={(it) => void setMode(it.id as ChatMode)}
@@ -109,13 +115,13 @@ function Header({ id, title, cwd, kind }: { id: string; title: string; cwd: stri
             {modeInfo.label}
           </MenuButton>
         ) : null}
-        <MenuButton
+        {agent ? null : <MenuButton
           open={headerPicker.value === "model"} setOpen={(v) => (headerPicker.value = v ? "model" : null)}
           items={modelItems} onPick={(it) => void setModel(it.id)}
           label={`Model: ${ml?.current ?? "unknown"}`} title={ml ? `${ml.current} on ${ml.provider}` : "Model"} class="model-button"
         >
           <span class="model-name">{ml?.current || "Model"}</span>
-        </MenuButton>
+        </MenuButton>}
       </div>
     </PageHead>
   );
@@ -144,7 +150,7 @@ function firstVisible(scroll: HTMLElement, col: HTMLElement): HTMLElement | null
 // switch instead of stalling the old transcript's dissolve.
 const HOLD_ITEMS = 300;
 
-function Transcript({ id, cwd, kind }: { id: string; cwd: string; kind: ChatKind }): JSX.Element {
+function Transcript({ id, cwd, kind, agent }: { id: string; cwd: string; kind: ChatKind; agent?: AgentKind }): JSX.Element {
   const st = chatState(id).value;
   // Replayed by the agent right now: what is there is not the whole chat yet.
   const loading = loadingChats.value.has(id);
@@ -248,7 +254,7 @@ function Transcript({ id, cwd, kind }: { id: string; cwd: string; kind: ChatKind
     if (loading) return <div class={`scroll${wait}`} ref={scroller} />;
     return (
       <div class="scroll" ref={scroller}>
-        <div class="column column-empty">{kind === "chat" ? <QuickEmpty /> : <Empty folder={baseName(cwd)} path={cwd} />}</div>
+        <div class="column column-empty">{kind === "chat" ? <QuickEmpty /> : <Empty folder={baseName(cwd)} path={cwd} agent={agent} />}</div>
       </div>
     );
   }

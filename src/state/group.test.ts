@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatSummary } from "../acp/types";
-import { areaGroups, chatKind, groupByDate, groupChats } from "./group";
+import { areaGroups, chatKind, groupByDate, groupChats, splitPinned } from "./group";
 
 const c = (id: string, cwd: string, updatedAt: number): ChatSummary => ({ id, title: id, cwd, mode: "build", updatedAt });
 const q = (id: string, updatedAt: number): ChatSummary => ({ id, title: id, cwd: "", mode: "build", kind: "chat", updatedAt });
@@ -56,5 +56,18 @@ describe("areas", () => {
     const list = [c("a", "/p/x", now - 10), q("b", now - 5), c("d", "/p/y", now - 1)];
     expect(areaGroups(list, "chat", now).map((g) => [g.name, g.chats.map((x) => x.id)])).toEqual([["Today", ["b"]]]);
     expect(areaGroups(list, "code", now).map((g) => [g.name, g.chats.map((x) => x.id)])).toEqual([["y", ["d"]], ["x", ["a"]]]);
+  });
+});
+
+describe("splitPinned", () => {
+  it("gives the area's pinned chats in pin order and leaves every pinned chat out of the rest", () => {
+    const list = [c("a", "/p", 1), c("b", "/p", 2), q("x", 3), c("d", "/p", 4)];
+    const { group, rest } = splitPinned(list, "code", ["x", "b", "gone", "a"]);
+    expect(group).toMatchObject({ key: "pinned", name: "Pinned" });
+    expect(group!.chats.map((x) => x.id)).toEqual(["b", "a"]);
+    // The pinned quick chat is in Chat's Pinned group, not repeated in its own date group either.
+    expect(rest.map((x) => x.id)).toEqual(["d"]);
+    expect(splitPinned(list, "chat", ["x"]).group!.chats.map((x) => x.id)).toEqual(["x"]);
+    expect(splitPinned(list, "agents", ["x"]).group).toBeNull();
   });
 });

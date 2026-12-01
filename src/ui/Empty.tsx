@@ -1,7 +1,9 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { send } from "../state/app";
-import { startProjectChat, startQuickChat } from "./actions";
+import type { AgentKind } from "../acp/types";
+import { agentKinds, send } from "../state/app";
+import { AGENT_NAMES, AGENT_ORDER } from "../state/group";
+import { startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { Icon } from "./Icon";
 
 const EXAMPLES = [
@@ -46,13 +48,14 @@ function Greeting(): JSX.Element {
   return <h2 class="greeting"><span class="gw">What</span> <span class="gw">can</span> <span class="gw">I</span> <em class="gw">help</em> <span class="gw">with?</span></h2>;
 }
 
-/** A new project chat: what it is for and three ways to start. */
-export function Empty({ folder, path }: { folder: string; path: string }): JSX.Element {
+/** A new project chat: what it is for and three ways to start. With `agent`, a chat with that agent. */
+export function Empty({ folder, path, agent }: { folder: string; path: string; agent?: AgentKind }): JSX.Element {
+  const who = agent ? agentName(agent) : "LocalCode";
   return (
     <div class="empty">
       <Ghost word={folder} />
       <Greeting />
-      <p class="empty-line" title={path}>Ask LocalCode to build, fix or explain something in this folder.</p>
+      <p class="empty-line" title={path}>{`Ask ${who} to build, fix or explain something in this folder.`}</p>
       <div class="empty-examples">
         {EXAMPLES.map((e) => (
           <button key={e} type="button" class="example" onClick={() => void send(e)}>{e}</button>
@@ -84,6 +87,40 @@ export function ChatHome(): JSX.Element {
           <Icon name="plus" /> New chat
         </button>
       </div>
+    </div>
+  );
+}
+
+export const agentName = (kind: AgentKind) => agentKinds.value.find((k) => k.kind === kind)?.title ?? AGENT_NAMES[kind];
+
+/** The Agents area with no chat open: every agent, whether it is installed, and a chat with it. */
+export function AgentsHome(): JSX.Element {
+  const kinds = agentKinds.value;
+  return (
+    <div class="empty">
+      <Ghost word="Agents" />
+      <p class="empty-line">Chat with other coding agents right here. LocalCode starts them in a folder you pick, and they ask you before they change anything.</p>
+      {kinds.length === 0 ? (
+        <p class="empty-line empty-note">This LocalCode agent is too old for chats with other agents. Update it to use them.</p>
+      ) : (
+        <ul class="agent-cards">
+          {AGENT_ORDER.map((kind, i) => {
+            const info = kinds.find((k) => k.kind === kind);
+            if (!info) return null;
+            return (
+              <li key={kind} class={`agent-card${info.available ? "" : " is-missing"}`} style={{ "--i": i }}>
+                <span class={`agent-mark agent-${kind}`} aria-hidden="true" />
+                <span class="agent-card-name">{info.title}</span>
+                <span class="agent-card-state micro">{info.available ? "ready" : "not installed"}</span>
+                {info.available ? null : <span class="agent-card-setup">{info.setup}</span>}
+                <button type="button" class="example example-icon" disabled={!info.available} onClick={() => void startAgentChat(kind)}>
+                  <Icon name="plus" /> New chat
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

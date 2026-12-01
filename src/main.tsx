@@ -13,8 +13,11 @@ import { App } from "./App";
 import { start } from "./state/app";
 import { playIntro } from "./ui/Intro";
 import { applyMotionPref, markPlatform } from "./ui/motion";
+import { applyTheme } from "./state/theme";
 import { markChrome } from "./ui/TitleBar";
 
+// Before the first paint, so the window never flashes in another theme.
+applyTheme();
 applyMotionPref();
 markPlatform();
 markChrome();

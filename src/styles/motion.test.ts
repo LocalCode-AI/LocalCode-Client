@@ -212,12 +212,12 @@ describe("motion system", () => {
     expect(motion).toMatch(new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{\\s*\\*, \\*::before, \\*::after ${instant}`));
   });
 
-  it("falls back to opacity and translate for the blur reveal on WebKit", () => {
+  it("falls back to opacity and translate for the blur reveal on WebKit and in software rendering", () => {
     const frames = keyframes(motion);
     expect(frames.get("reveal")).toContain("blur(");
     expect(frames.get("reveal-plain")).toBeDefined();
     expect(frames.get("reveal-plain")).not.toContain("filter");
-    expect(motion).toMatch(/\.platform-webkit\s*\{\s*--reveal: reveal-plain;/);
+    expect(motion).toMatch(/\.platform-webkit, \.render-software\s*\{\s*--reveal: reveal-plain;/);
     expect(motion).toMatch(/@supports not \(filter: blur\(1px\)\)/);
   });
 });

@@ -63,8 +63,9 @@
     --spring-soft: linear(0, .029, .101, .197, .304, .412, .516, .611, .695, .767, .827, .876, .916, .946, .969, .986, .998, 1.006, 1.011, 1.014, 1.015, 1.015, 1.014, 1.013, 1.011, 1.009, 1.008, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1.001, 1, 1);
   }
 }
-/* Blur is the reveal's look; where it may stutter (WebKit) the same reveal runs without it. */
-.platform-webkit { --reveal: reveal-plain; }
+/* Blur is the reveal's look; where it may stutter (WebKit, or a window drawn in software, where
+   the CPU blurs every frame) the same reveal runs without it. */
+.platform-webkit, .render-software { --reveal: reveal-plain; --blur-out: 0px; }
 @supports not (filter: blur(1px)) {
   :root { --reveal: reveal-plain; }
 }

@@ -2,13 +2,15 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { copyLastAnswer, keyLabel } from "../keys";
 import {
-  activeId, chatCommands, chats, chatState, deleteChat, globalError, openChat, page, restartAgent, send, setSetting, settings,
+  activeId, agentKinds, chatCommands, chats, chatState, deleteChat, globalError, openChat, page, restartAgent, send, setSetting, settings,
 } from "../state/app";
 import { agentRows, openAgent } from "../state/agents";
 import { chatKind } from "../state/group";
+import { isPinned, togglePin } from "../state/pins";
 import { openSkills } from "../state/skills";
 import { area, focusSetting, headerPicker, paletteOpen, renameRequest, sidebarOpen } from "../state/ui";
-import { exportChat, startProjectChat, startQuickChat } from "./actions";
+import { exportChat, startAgentChat, startProjectChat, startQuickChat } from "./actions";
+import { agentName } from "./Empty";
 import { baseName } from "./files";
 import { Icon } from "./Icon";
 import { Picker, pickerKey, type PickItem } from "./Picker";
@@ -68,7 +70,11 @@ function commands(confirmDelete: () => void): Command[] {
   const quickKey = area.value === "chat" ? keyLabel("N") : undefined;
   const list: Command[] = [
     { id: "new", label: "New chat", hint: quickKey, run: () => void startQuickChat() },
-    { id: "new-project", label: "New project chat", hint: quickKey ? undefined : keyLabel("N"), run: () => void startProjectChat() },
+    { id: "new-project", label: "New project chat", hint: area.value === "code" ? keyLabel("N") : undefined, run: () => void startProjectChat() },
+    // A chat with each installed agent.
+    ...agentKinds.value.filter((k) => k.available).map((k) => ({
+      id: `new-agent:${k.kind}`, label: `New chat with ${k.title}`, run: () => void startAgentChat(k.kind),
+    })),
     { id: "settings", label: "Open settings", hint: keyLabel(","), run: () => { page.value = "settings"; } },
     { id: "skills", label: "Skills", run: () => openSkills() },
     { id: "new-skill", label: "New skill", run: () => openSkills(true) },
@@ -79,9 +85,10 @@ function commands(confirmDelete: () => void): Command[] {
   ];
   if (inChat && id) {
     list.push(
-      { id: "model", label: "Switch model", run: () => { toChat(); headerPicker.value = "model"; } },
-      // A quick chat has no modes.
-      ...(open && chatKind(open) === "code" ? [{ id: "mode", label: "Switch mode", run: () => { toChat(); headerPicker.value = "mode"; } }] : []),
+      // Another agent's chat has that agent's model and modes; a quick chat has no modes.
+      ...(open?.agent ? [] : [{ id: "model", label: "Switch model", run: () => { toChat(); headerPicker.value = "model"; } }]),
+      ...(open && chatKind(open) === "code" && !open.agent ? [{ id: "mode", label: "Switch mode", run: () => { toChat(); headerPicker.value = "mode"; } }] : []),
+      { id: "pin", label: isPinned(id) ? "Unpin chat" : "Pin chat", run: () => togglePin(id) },
       { id: "rename", label: "Rename chat", run: () => { toChat(); renameRequest.value = id; } },
       { id: "delete", label: "Delete chat", run: confirmDelete },
       { id: "copy", label: "Copy last answer", hint: keyLabel("C", true), run: () => void copyLastAnswer() },
@@ -135,8 +142,11 @@ export function Palette({ leaving = false, onAnimationEnd }: { leaving?: boolean
   });
   const chatItems: PickItem[] = [...chats.value]
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    // A quick chat says so; a project chat names its folder.
-    .map((c) => ({ id: `chat:${c.id}`, label: c.title, hint: chatKind(c) === "chat" ? "Chat" : baseName(c.cwd), checked: c.id === activeId.value }));
+    // A quick chat says so; a project chat names its folder, and another agent's chat that agent too.
+    .map((c) => ({
+      id: `chat:${c.id}`, label: c.title, checked: c.id === activeId.value,
+      hint: chatKind(c) === "chat" ? "Chat" : c.agent ? `${agentName(c.agent)} in ${baseName(c.cwd)}` : baseName(c.cwd),
+    }));
   // The other agents on the hub (none while it is off): picking one opens its panel by its row.
   const agentItems: PickItem[] = agentRows.value.map((r) => ({
     id: `agent:${r.agent.id}`, label: r.agent.name, hint: r.kind ?? (r.agent.cwd ? baseName(r.agent.cwd) : "LocalCode"),
