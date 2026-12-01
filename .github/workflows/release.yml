@@ -1,0 +1,535 @@
+name: Release
+
+# Every push to main builds the installers for Windows, macOS and Linux and publishes them:
+#
+# - No tag v<version> yet for the version in package.json: the run publishes the release
+#   "LocalCode Desktop v<version>" and tags it. GitHub's "latest" release and the app's updater
+#   point at these.
+# - The tag exists already (the version was not bumped): the run replaces the rolling prerelease
+#   "main" (tag main-latest) with this commit's build. Released versions never change.
+#
+# The release is created as a draft first, the three builds upload into it, and the last job
+# adds SHA256SUMS.txt and publishes it. A failed run leaves only a draft, which the next run
+# deletes, so a version is never half published.
+#
+# Run it from the Actions tab with "dry run" to build the agent bundle and the app on all three
+# systems without installers and without touching any release, for example to check a branch.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.github/readme/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build on all three systems, no installers, no release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+# Two quick pushes must not race on the same tag: the second run waits for the first. Dry runs
+# queue on their own, so a waiting dry run never replaces a waiting push (GitHub keeps one).
+concurrency:
+  group: release-${{ github.ref }}${{ inputs.dry_run && '-dry' || '' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+      cli_repo: ${{ steps.cli.outputs.repo }}
+      cli_commit: ${{ steps.cli.outputs.commit }}
+      changes: ${{ steps.notes.outputs.changes }}
+      release_id: ${{ steps.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All history and tags, for the release notes and the tag check.
+          fetch-depth: 0
+          # No write token in .git/config. The repo is public, so git reads it without one;
+          # the steps that write use GH_TOKEN explicitly.
+          persist-credentials: false
+
+      - name: Decide what this run publishes
+        id: plan
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          # Fail instead of waiting for a password if the repository ever turns private.
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::package.json has the version '$version', which is not x.y.z."
+            exit 1
+          fi
+          if [ "$DRY_RUN" = true ]; then
+            mode=dry
+          elif [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Only main publishes. Use the dry run on other branches."
+            exit 1
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            mode=main
+          else
+            rc=$?
+            # 2 means "no such tag"; anything else is a failed lookup, which must not publish.
+            if [ "$rc" != 2 ]; then
+              echo "::error::Could not check for the tag v$version (git ls-remote exit $rc)."
+              exit 1
+            fi
+            mode=release
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          case $mode in
+            release) echo "Publishing the release v$version." ;;
+            main) echo "v$version is released already, so this run updates the main prerelease." ;;
+            dry) echo "Dry run: no installers, no release." ;;
+          esac
+
+      # Resolved once here, so all three builds bundle the same CLI commit even if its branch moves.
+      - name: Resolve the CLI commit
+        id: cli
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+        run: |
+          repo=$(node -p "require('./scripts/agent-version.json').cli.repo")
+          ref=$(node -p "require('./scripts/agent-version.json').cli.ref")
+          url="https://github.com/$repo.git"
+          git init -q "$RUNNER_TEMP/cli"
+          git -C "$RUNNER_TEMP/cli" fetch -q --depth 1 "$url" "$ref"
+          commit=$(git -C "$RUNNER_TEMP/cli" rev-parse 'FETCH_HEAD^{commit}')
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "The agent is built from $repo at $commit ($ref)."
+          if [ "$MODE" = release ] && git ls-remote --exit-code --heads "$url" "$ref" > /dev/null; then
+            echo "::warning::scripts/agent-version.json pins the agent to the branch '$ref'. This release uses $commit; pin a tag or a commit so a rebuild gets the same agent."
+          fi
+
+      # One line per commit subject since the last version tag.
+      - name: Release notes
+        id: notes
+        run: |
+          if last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2> /dev/null); then
+            git log --no-merges --format='- %s' "$last..HEAD" > changes.md
+            [ -s changes.md ] || echo "- No changes since $last." > changes.md
+          else
+            git log --no-merges --format='- %s' HEAD > changes.md
+          fi
+          cat changes.md
+          delim="CHANGES_$(openssl rand -hex 12)"
+          {
+            echo "changes<<$delim"
+            cat changes.md
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the draft release
+        id: draft
+        if: steps.plan.outputs.mode != 'dry'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.plan.outputs.mode }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          CLI_REPO: ${{ steps.cli.outputs.repo }}
+          CLI_COMMIT: ${{ steps.cli.outputs.commit }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/releases"
+          # Drafts left behind by a failed run.
+          gh api "$api?per_page=100" --paginate \
+            --jq ".[] | select(.draft and (.tag_name == \"v$VERSION\" or (.tag_name | startswith(\"main-latest-\")))) | .id" |
+            while read -r id; do
+              echo "Deleting the draft release $id from an earlier run."
+              gh api -X DELETE "$api/$id"
+            done
+
+          if [ "$MODE" = release ]; then
+            # Publishing the draft creates the tag at this commit.
+            tag="v$VERSION"
+            name="LocalCode Desktop v$VERSION"
+            prerelease=false
+            intro=""
+          else
+            # A draft tag of its own; the last job moves main-latest here when it publishes.
+            tag="main-latest-$GITHUB_RUN_ID"
+            name="main"
+            prerelease=true
+            intro="Built from $GITHUB_SHA on main. v$VERSION is released already, so this prerelease is replaced on every push to main until the version in package.json goes up. The files carry $VERSION in their names. For a finished version, take the latest release instead."
+          fi
+
+          {
+            if [ -n "$intro" ]; then printf '%s\n\n' "$intro"; fi
+            echo "## Changes"
+            echo
+            cat changes.md
+            echo
+            echo "## Install"
+            echo
+            echo "- **Windows 10 and 11**: \`LocalCode_${VERSION}_x64-setup.exe\` (or the \`.msi\`). The app is not signed yet, so SmartScreen may say \"Windows protected your PC\". Click \"More info\", then \"Run anyway\"."
+            echo "- **macOS 13.5 or later**, Apple Silicon and Intel: \`LocalCode_${VERSION}_universal.dmg\`. Open it and drag LocalCode to Applications. The app is not notarized yet, so macOS stops the first start. On macOS 13 and 14, right-click LocalCode in Applications, choose Open, then Open again. On macOS 15 and later, try to open it once, then go to System Settings > Privacy & Security and click \"Open Anyway\"."
+            echo "- **Linux** x86_64 on Ubuntu 22.04, Debian 12 or newer (glibc 2.35, webkit2gtk 4.1): \`LocalCode_${VERSION}_amd64.AppImage\` (make it executable, then run it) or \`LocalCode_${VERSION}_amd64.deb\` (\`sudo apt install ./LocalCode_${VERSION}_amd64.deb\`)."
+            echo
+            echo "\`SHA256SUMS.txt\` lists the SHA256 of every file here. Compare it with \`sha256sum <file>\` on Linux, \`shasum -a 256 <file>\` on macOS or \`Get-FileHash <file>\` in PowerShell."
+            echo
+            echo "The bundled agent is built from $CLI_REPO at $CLI_COMMIT."
+          } > body.md
+
+          id=$(gh api "$api" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -f name="$name" \
+            -F body=@body.md -F draft=true -F prerelease="$prerelease" --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Created the draft release $id ($tag)."
+
+  build:
+    needs: prepare
+    name: build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: macos
+            os: macos-latest
+            # One app for Apple Silicon and Intel; bundle-agent joins both Node binaries with lipo.
+            target: universal-apple-darwin
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            bundles: app,dmg
+          - name: linux
+            # The oldest supported Ubuntu, for the glibc floor of the AppImage and the .deb.
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      MODE: ${{ needs.prepare.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # npm scripts, the CLI's dependencies and the Tauri build run in this job; none of them
+          # gets the write token through .git/config.
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # Third-party actions are pinned to commits; tauri-action gets the write token and the
+      # updater key. rust-toolchain has no releases, so this is its stable branch on 2026-11-15.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (2026-11-15)
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: './src-tauri -> target'
+          key: ${{ matrix.target }}
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      # Only the Node archives: bundle-agent checks them against the pins on every run. The CLI
+      # clone and its dependencies are never cached, because bundle-agent trusts what it finds there.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/localcode-desktop/node
+          key: node-archives-${{ runner.os }}-${{ hashFiles('scripts/agent-version.json') }}
+
+      - run: npm ci
+
+      - name: Check out the CLI
+        env:
+          CLI_REPO: ${{ needs.prepare.outputs.cli_repo }}
+          CLI_COMMIT: ${{ needs.prepare.outputs.cli_commit }}
+        run: |
+          dir="$RUNNER_TEMP/localcode-cli"
+          git init -q "$dir"
+          git -C "$dir" fetch -q --depth 1 "https://github.com/$CLI_REPO.git" "$CLI_COMMIT"
+          git -C "$dir" checkout -q --detach FETCH_HEAD
+
+      - name: Bundle the agent
+        run: node scripts/bundle-agent.mjs --target "${{ matrix.target }}" --src "$RUNNER_TEMP/localcode-cli"
+
+      - name: Build the app (dry run)
+        if: env.MODE == 'dry'
+        run: npm run tauri -- build --no-bundle --target "${{ matrix.target }}"
+
+      # Settings only CI needs, merged into tauri.conf.json with --config.
+      - name: Build settings
+        if: env.MODE != 'dry'
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          node -e '
+            const config = { bundle: {} };
+            // Ad-hoc signed, so Gatekeeper reports an unidentified developer instead of a damaged app.
+            if (process.platform === "darwin") config.bundle.macOS = { signingIdentity: "-" };
+            // Signed updater packages only for a versioned release, so every package signed as
+            // version X is release X and never a main build that carries the same version. They
+            // also need the key to sign them.
+            if (process.env.HAS_UPDATER_KEY === "true" && process.env.MODE === "release") config.bundle.createUpdaterArtifacts = true;
+            require("fs").writeFileSync("tauri-ci.conf.json", JSON.stringify(config, null, 2));
+          '
+          cat tauri-ci.conf.json
+          if [ "$MODE" = release ] && [ "$HAS_UPDATER_KEY" != true ]; then
+            echo "::warning::The secret TAURI_SIGNING_PRIVATE_KEY is not set, so this release has no signed updater files and installed apps will not be offered it. The installers are built anyway. See \"Releases and updates\" in the README."
+          fi
+
+      - name: Build the installers and upload them to the draft release
+        id: tauri
+        if: env.MODE != 'dry'
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: signs the updater packages (Task 3). Empty when the secrets are not set, and
+          # then unused, because createUpdaterArtifacts stays off.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Code signing for later. macOS needs an Apple Developer ID; once these are set, drop the
+          # ad-hoc signingIdentity above. See https://v2.tauri.app/distribute/sign/macos/
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Windows signing is set in tauri.conf.json (bundle.windows); see
+          # https://v2.tauri.app/distribute/sign/windows/
+        with:
+          # The release comes from the prepare job, so the three builds never race to create it.
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          # Only used as the notes in latest.json, which the app's updater shows.
+          releaseBody: ${{ needs.prepare.outputs.changes }}
+          # latest.json only on versioned releases, so releases/latest never points at main.
+          uploadUpdaterJson: ${{ env.MODE == 'release' }}
+          updaterJsonPreferNsis: true
+          retryAttempts: 1
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config tauri-ci.conf.json
+
+      # The agent's node has to arrive executable in what users download.
+      - name: Check the bundled node
+        if: env.MODE != 'dry' && runner.os != 'Windows'
+        env:
+          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          artifact() {
+            # The ${...} below are JavaScript template literals.
+            # shellcheck disable=SC2016
+            node -e '
+              const ext = process.argv[1];
+              const hits = JSON.parse(process.env.ARTIFACTS).filter((p) => p.endsWith(ext));
+              if (hits.length !== 1) { console.error(`Expected one ${ext} artifact, found ${hits.length}.`); process.exit(1); }
+              console.log(hits[0]);
+            ' "$1"
+          }
+          # Sets node_bin; not a $(...) helper, so that fail ends the step.
+          find_node() {
+            node_bin=$(find "$1" -path '*/agent/node' -not -path '*/node_modules/*' -type f)
+            [ "$(printf '%s' "$node_bin" | grep -c .)" = 1 ] || fail "Expected one agent/node in $2, found: ${node_bin:-none}"
+          }
+          check_node() {
+            ls -l "$1"
+            test -x "$1" || fail "agent/node in $2 is not executable."
+            local version
+            version=$("$1" --version) || fail "agent/node in $2 does not run."
+            echo "$2: node $version"
+          }
+
+          if [ "$RUNNER_OS" = Linux ]; then
+            deb=$(artifact .deb)
+            dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
+            find_node "$RUNNER_TEMP/deb" "$deb"
+            check_node "$node_bin" "$(basename "$deb")"
+
+            appimage=$(artifact .AppImage)
+            (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract > /dev/null)
+            find_node "$RUNNER_TEMP/squashfs-root" "$appimage"
+            check_node "$node_bin" "$(basename "$appimage")"
+          else
+            app=$(artifact .app)
+            dmg=$(artifact .dmg)
+            mnt="$RUNNER_TEMP/dmg"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" > /dev/null
+            trap 'hdiutil detach "$mnt" > /dev/null || true' EXIT
+            dmg_app="$mnt/$(basename "$app")"
+            for bundle in "$app" "$dmg_app"; do
+              node_bin="$bundle/Contents/Resources/agent/node"
+              test -f "$node_bin" || fail "$bundle has no Contents/Resources/agent/node."
+              check_node "$node_bin" "$bundle"
+              lipo -info "$node_bin"
+              lipo "$node_bin" -verify_arch arm64 x86_64 || fail "agent/node in $bundle is not universal (arm64 and x86_64)."
+            done
+            codesign -dv "$dmg_app" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+            grep -q '^Signature=adhoc' "$RUNNER_TEMP/codesign.txt" || fail "The app in the .dmg is not ad-hoc signed."
+            codesign --verify --deep --strict --verbose=2 "$dmg_app" || echo "::warning::codesign --verify --deep --strict does not accept the app in the .dmg."
+          fi
+
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.mode != 'dry'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODE: ${{ needs.prepare.outputs.mode }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+    steps:
+      # By release id: in main mode the old prerelease still holds the tag main-latest.
+      - name: Download what the builds uploaded
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --paginate \
+            --jq '.[] | [.id, .name] | @tsv' > assets.tsv
+          mkdir assets
+          while IFS=$'\t' read -r id name; do
+            case $name in
+              SHA256SUMS.txt) continue ;;
+              */* | .*) echo "::error::Unexpected asset name: $name"; exit 1 ;;
+            esac
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "assets/$name"
+          done < assets.tsv
+          ls -l assets
+
+      - name: Check that every installer is there
+        working-directory: assets
+        run: |
+          missing=0
+          for pattern in '*_x64-setup.exe' '*_x64_*.msi' '*_universal.dmg' '*_amd64.AppImage' '*_amd64.deb'; do
+            if ! compgen -G "$pattern" > /dev/null; then
+              echo "::error::The release has no $pattern."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # tauri-action v1.0.0 writes API asset URLs (api.github.com/.../releases/assets/<id>) into
+      # latest.json. Installed apps get the release's own download URLs instead: no API request (those
+      # are rate limited per IP), and the same files the release page lists. They work once the tag
+      # v<version> exists, which publishing creates. This runs before publishing, so a published
+      # latest.json never points anywhere else.
+      - name: Point latest.json at the release and check it
+        if: env.MODE == 'release'
+        working-directory: assets
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_UPDATER_KEY" != true ]; then
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY, so v$VERSION has no latest.json and installed apps will not be offered it."
+            exit 0
+          fi
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/"
+          # An API URL becomes base + the name of the asset with that id. A URL that a re-run of this
+          # job rewrote already stays as it is.
+          jq --arg base "$base" --rawfile assets ../assets.tsv '
+            ($assets | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: .[1]}) | from_entries) as $names
+            | .platforms |= map_values(.url |= (
+                if test("/releases/assets/[0-9]+$")
+                then $base + ($names[capture("/releases/assets/(?<id>[0-9]+)$").id] // "")
+                else . end))' latest.json > ../latest.json
+          cat ../latest.json
+          # The builds merge latest.json one after the other; a lost entry would hide the update from
+          # that system. MSI installs look for windows-x86_64-msi first. .deb installs need
+          # linux-x86_64-deb, which exists only when the bundler signed the .deb. Every URL must name
+          # a file of this release under its tag, never a draft's untagged-... path.
+          need_deb=false
+          if compgen -G '*.deb.sig' > /dev/null; then need_deb=true; fi
+          jq -e --arg v "$VERSION" --arg base "$base" --argjson deb "$need_deb" --rawfile assets ../assets.tsv '
+            [$assets | split("\n")[] | select(length > 0) | split("\t")[1]] as $files
+            | .version == $v and (.platforms
+              | has("windows-x86_64") and has("windows-x86_64-msi") and has("darwin-aarch64") and has("darwin-x86_64")
+                and has("linux-x86_64") and (($deb | not) or has("linux-x86_64-deb")))
+            and all(.platforms[]; .url
+              | startswith($base) and (contains("untagged") | not)
+                and (ltrimstr($base) | test("^[A-Za-z0-9._-]+$") and IN($files[])))' ../latest.json > /dev/null \
+            || { echo "::error::latest.json is missing a platform, has the wrong version or a URL that is not a file of this release. Re-run all jobs."; exit 1; }
+          if ! cmp -s ../latest.json latest.json; then
+            old=$(awk -F '\t' '$2 == "latest.json" { print $1 }' ../assets.tsv)
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+            curl -fsS -o /dev/null -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
+              --data-binary @../latest.json \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=latest.json"
+            cp ../latest.json latest.json
+          fi
+
+      - name: Add SHA256SUMS.txt
+        working-directory: assets
+        run: |
+          sha256sum -- * > ../SHA256SUMS.txt
+          cat ../SHA256SUMS.txt
+          # A re-run replaces the list from before.
+          old=$(awk -F '\t' '$2 == "SHA256SUMS.txt" { print $1 }' ../assets.tsv)
+          if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
+          curl -fsS -o /dev/null -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: text/plain" \
+            --data-binary @../SHA256SUMS.txt \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=SHA256SUMS.txt"
+
+      - name: Publish
+        run: |
+          api="repos/$GITHUB_REPOSITORY/releases"
+          if [ "$MODE" = release ]; then
+            url=$(gh api -X PATCH "$api/$RELEASE_ID" -F draft=false -f make_latest=true --jq .html_url)
+          else
+            # A re-run of an older run must not move the prerelease back to an older commit.
+            head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [ "$head" != "$GITHUB_SHA" ]; then
+              gh api -X DELETE "$api/$RELEASE_ID"
+              echo "::warning::main is at $head now, not at $GITHUB_SHA, so the main prerelease stays as it is. This run's draft was deleted."
+              exit 0
+            fi
+            # The old main prerelease and its tag go, then the draft takes the tag at this commit.
+            gh api "$api?per_page=100" --paginate --jq '.[] | select(.tag_name == "main-latest" and (.draft | not)) | .id' |
+              while read -r id; do gh api -X DELETE "$api/$id"; done
+            if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/main-latest" --jq '.[] | select(.ref == "refs/tags/main-latest") | .ref')" ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/main-latest"
+            fi
+            url=$(gh api -X PATCH "$api/$RELEASE_ID" -f tag_name=main-latest -f target_commitish="$GITHUB_SHA" \
+              -F draft=false -F prerelease=true -f make_latest=false --jq .html_url)
+          fi
+          echo "Published: $url"
+          echo "Published: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # Every installed copy's next update goes through these URLs, so check them as an installed
+      # app reaches them: latest.json through releases/latest, then the first byte of each file.
+      - name: Check the published update URLs
+        if: env.MODE == 'release'
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          [ "$HAS_UPDATER_KEY" = true ] || exit 0
+          endpoint="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          for try in 1 2 3 4 5 6; do
+            if curl -fsSL -o served.json "$endpoint" && jq -e --arg v "$VERSION" '.version == $v' served.json > /dev/null; then
+              break
+            fi
+            if [ "$try" = 6 ]; then
+              echo "::error::$endpoint does not serve the latest.json of v$VERSION, so installed apps are not offered it. Check that the release is marked as latest."
+              exit 1
+            fi
+            sleep 10
+          done
+          while read -r url; do
+            if ! curl -fsSL -r 0-0 -o /dev/null "$url"; then
+              echo "::error::v$VERSION is published, but $url does not download. Installed apps cannot update until the URL in the release's latest.json is fixed."
+              exit 1
+            fi
+            echo "Downloads: $url"
+          done < <(jq -r '.platforms[].url' served.json | sort -u)

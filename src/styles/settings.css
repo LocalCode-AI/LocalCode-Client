@@ -1,0 +1,170 @@
+/* Settings page, command palette, banners, onboarding. */
+
+.text-button {
+  height: 24px; padding: 0 4px; margin-left: 2px;
+  background: none; border: 0; border-radius: 6px;
+  font-size: 13px; line-height: 1; color: var(--blue);
+}
+.text-button:hover { color: var(--blue-soft); background: var(--hover); }
+.button-quiet:disabled, .button-primary:disabled { opacity: 0.6; }
+
+/* ── Error notices on the thread ─────────────────────────────────────────── */
+
+.step-notice .notice-title { display: block; overflow-wrap: anywhere; }
+.notice-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text-muted); }
+
+/* ── Banners: one line each, a knot for the tone, in a strip under the top row ── */
+
+.banners { flex-shrink: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.banner { padding: 3px 12px 3px 20px; animation: slide-down var(--dur-3) var(--ease-out) backwards; }
+.banner.is-static { animation: none; }
+.banner.is-static .sweep { animation: none; background: none; color: inherit; }
+.banner + .banner { border-top: 1px solid var(--border); }
+.banner-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.banner-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--blue); }
+.banner-error .banner-knot { background: var(--red); }
+.banner-warn .banner-knot { background: var(--brass); }
+.banner-text { flex: 1; min-width: 0; font-size: 13px; line-height: 20px; color: var(--text); }
+.banner-code { font-family: var(--font-code); font-size: 12px; color: var(--code); }
+.banner-close { width: 24px; height: 24px; }
+.banner-log {
+  margin: 6px 0 2px 17px; max-height: 132px; overflow: auto; padding: 8px 10px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline);
+  font-family: var(--font-code); font-size: 12px; line-height: 1.5; color: var(--text-muted);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* The app's update: the download as a line on the banner's thread, the notes under "What's new". */
+.banner-toggle { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); }
+.banner-toggle:hover { color: var(--text); }
+.banner-toggle .icon { transition: transform var(--dur-1) var(--spring); }
+.banner-toggle.is-open .icon { transform: rotate(90deg); }
+.banner-progress { height: 1px; margin: 0 0 4px 17px; overflow: hidden; background: var(--text-ghost); }
+.banner-progress-fill {
+  display: block; height: 100%; background: var(--blue);
+  transform-origin: 0 50%; transition: transform var(--dur-1) var(--ease-out);
+}
+.banner-notes {
+  margin: 0 0 6px 17px; padding: 0; list-style: none; max-height: 140px; overflow: auto;
+  font-size: 13px; line-height: 20px; color: var(--text-muted);
+}
+
+/* ── Settings ────────────────────────────────────────────────────────────── */
+
+/* Switched to: the title, then the groups one after another, blur to sharp: the chat switch's
+   entrance, smaller. The page itself only fades, so nothing moves twice. */
+.settings-page.page-in > .scroll { animation-name: fade-in; }
+.page-in .settings { --reveal-rise: var(--rise-2); --reveal-blur: var(--blur-out); }
+.page-in .page-title { animation: var(--reveal) var(--dur-4) var(--ease-out) backwards; }
+.page-in .set-group {
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc((min(var(--i, 0), 5) + 1) * var(--stagger-2));
+}
+
+.settings { max-width: 728px; padding-top: 12px; padding-bottom: 48px; }
+.settings-none { font-size: 14px; color: var(--text-dim); }
+.set-group { margin-top: 20px; }
+.set-group-name { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-bright); }
+.set-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid var(--border);
+}
+.set-row:last-child { border-bottom: 0; }
+.set-text { display: flex; flex-direction: column; min-width: 0; }
+.set-label { font-size: 14px; line-height: 20px; color: var(--text); }
+.set-hint { font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.set-error { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--red); overflow-wrap: anywhere; }
+.set-note { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.set-control { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.set-value { font-size: 13px; color: var(--text-muted); }
+
+/* A square knob, like the thread's knots. */
+.switch {
+  position: relative; width: 34px; height: 18px; padding: 0; flex-shrink: 0;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
+}
+/* The knob's colour follows on and off at --dur-1; the hover lightens it through a layer of its own,
+   at press speed, so the two never share one transition. */
+.switch-knob {
+  position: absolute; top: 3px; left: 3px; width: 10px; height: 10px;
+  background: var(--text-dim); transition: transform var(--dur-2) var(--spring-soft), background-color var(--dur-1) var(--ease-out);
+}
+.switch-knob::after {
+  content: ""; position: absolute; inset: 0; background: var(--text-muted);
+  opacity: 0; transition: opacity var(--dur-press) var(--ease-out);
+}
+.switch.is-on .switch-knob::after { background: var(--blue-soft); }
+.switch:hover .switch-knob::after { opacity: 1; }
+.switch { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.switch.is-on { background: var(--blue-dim); border-color: var(--blue-dim); }
+.switch.is-on .switch-knob { background: var(--blue); transform: translateX(16px); }
+
+.segments { position: relative; display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--radius-inline); }
+.segment {
+  position: relative; height: 24px; padding: 0 10px; background: none; border: 0; border-radius: 6px;
+  font-size: 13px; line-height: 1; color: var(--text-muted);
+}
+.segment:hover { color: var(--text-bright); background: var(--hover); }
+/* One selection that slides to the picked segment (Segments in Settings.tsx). */
+.segment.is-on, .segment.is-on:hover { background: none; color: var(--text-bright); }
+.segment-thumb { position: absolute; top: 2px; left: 0; height: 24px; background: var(--border); border-radius: 6px; transform-origin: 0 0; }
+
+.set-input, .set-select {
+  height: 30px; padding: 0 9px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-inline);
+  color: var(--text-bright); font-size: 13px;
+}
+.set-input { width: 240px; }
+.set-input.is-number { width: 96px; font-variant-numeric: tabular-nums; }
+.set-input:focus, .set-select:focus { border-color: var(--blue-dim); }
+.set-input:focus-visible, .set-select:focus-visible { outline: none; border-color: var(--blue); }
+
+.set-list { grid-column: 1 / -1; margin: 8px 0 0; padding: 0; list-style: none; }
+.set-list li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding-left: 10px; border-left: 1px solid var(--text-ghost); }
+.set-path { flex: 1; min-width: 0; font-family: var(--font-code); font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-list-none { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; color: var(--text-dim); }
+
+/* ── Command palette ─────────────────────────────────────────────────────── */
+
+.palette {
+  position: fixed; z-index: 60; top: 72px; left: 0; right: 0; margin: 0 auto; width: min(600px, calc(100vw - 32px));
+  overflow: hidden; transform-origin: 50% 0;
+  animation: palette-in var(--dur-3) var(--spring) backwards;
+}
+/* Its first results come in one after another as it opens (--n, the item's place, from Picker);
+   once you type, results are just there. */
+.palette.is-opening .picker-item {
+  animation: rise-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--n, 0), 7) * var(--stagger-item) + var(--dur-press));
+}
+.palette-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--ink-edge); color: var(--text-dim); }
+.palette-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--text-bright); font-size: 14px; }
+.palette-search input::placeholder { color: var(--text-dim); }
+.palette-search input:focus-visible { outline: none; }
+.palette-question { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--ink-edge); font-size: 14px; color: var(--text-bright); overflow-wrap: anywhere; }
+
+/* Inside the palette, the list is part of its ink, not a second card. */
+.picker-inline { position: static; max-width: none; max-height: 380px; padding: 6px; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+/* Section names are metadata: micro labels. */
+.picker-section { padding: 8px 10px 2px; font-family: var(--font-code); font-size: 11px; line-height: 18px; letter-spacing: .04em; color: var(--text-dim); }
+.picker-section:first-child { padding-top: 4px; }
+.tone-red { color: var(--red); }
+
+/* ── Onboarding ──────────────────────────────────────────────────────────── */
+
+.onboarding .empty-line { max-width: 440px; }
+.onboarding .button-primary .icon { color: var(--bg); }
+.onboarding-model { display: flex; align-items: center; gap: 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
+.onboarding-model dl { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 2px; margin: 0; text-align: left; font-size: 13px; line-height: 20px; }
+.onboarding-model dt { color: var(--text-dim); }
+.onboarding-model dd { margin: 0; color: var(--text); }
+
+/* ── Status note (Copied) ────────────────────────────────────────────────── */
+
+/* Fixed, so it stays out of the app grid. */
+.status-live { position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); }
+.status-note {
+  margin: 0; padding: 6px 14px;
+  font-size: 13px; line-height: 20px; color: var(--text-bright);
+  animation: rise-in var(--dur-2) var(--ease-out) backwards;
+}

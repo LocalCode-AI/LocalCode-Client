@@ -1,0 +1,245 @@
+/* Shell: sidebar, chat header, buttons, menus. */
+
+.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
+.app.no-sidebar { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+.icon-button {
+  width: 28px; height: 28px; flex-shrink: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: var(--radius-inline); color: var(--text-dim);
+}
+.icon-button:hover { color: var(--text-bright); background: var(--hover); }
+
+.quiet-button {
+  height: 28px; padding: 0 6px 0 8px;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: 0; border-radius: var(--radius-inline);
+  color: var(--text-muted); font-size: 13px; line-height: 1;
+}
+.quiet-button:hover, .quiet-button[aria-expanded="true"] { color: var(--text-bright); background: var(--hover); }
+.quiet-button .icon { color: var(--text-dim); }
+.quiet-button.tone-rose, .quiet-button.tone-rose .icon { color: var(--rose); }
+
+.button-primary, .button-quiet {
+  height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 10px;
+  border-radius: var(--radius-inline); font-size: 13px; line-height: 1;
+}
+.button-primary { border: 0; background: var(--blue); color: var(--bg); font-weight: 600; }
+.button-primary:hover { background: var(--blue-soft); }
+.button-primary kbd { color: var(--blue-dim); font-weight: 600; }
+.button-quiet { border: 1px solid var(--border); background: none; color: var(--text); }
+.button-quiet:hover { background: var(--hover); color: var(--text-bright); }
+.button-quiet kbd { color: var(--text-dim); }
+
+/* Hover answers at once, a press gives a little. */
+.icon-button, .quiet-button, .button-primary, .button-quiet, .text-button, .example, .side-action, .segment, .chip-remove, .md-copy {
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+:is(.icon-button, .quiet-button, .button-primary, .button-quiet, .text-button, .example, .side-action, .segment, .chip-remove, .md-copy, .send-button):active:not(:disabled) {
+  transform: scale(.97);
+}
+
+/* A label that rolls on hover (Roll in motion.tsx): a window one line tall, the copy below comes up.
+   A text's copy is generated here, without a second name for screen readers. */
+.roll { --roll-h: 16px; display: inline-block; height: var(--roll-h); overflow: hidden; line-height: var(--roll-h); vertical-align: top; }
+.roll-inner { display: flex; flex-direction: column; transition: transform var(--dur-3) var(--ease-out); }
+.roll-inner > span { display: flex; align-items: center; justify-content: center; height: var(--roll-h); }
+.roll-inner[data-roll]::after { content: attr(data-roll); content: attr(data-roll) / ""; height: var(--roll-h); }
+button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
+
+/* A page's title (Settings, Skills): one of the few places for the display serif. */
+.page-title {
+  margin: 4px 0 6px; font-family: var(--font-display); font-weight: 400;
+  font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--text-bright);
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+
+.sidebar {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--bg); border-right: 1px solid var(--border);
+}
+
+/* The left end of the window's top row (TitleBar.tsx has the rest). */
+.side-top { height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; }
+.side-top-tools { display: flex; align-items: center; gap: 2px; }
+.brand { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-bright); letter-spacing: 0.01em; cursor: default; user-select: none; }
+.brand .logo-mark { color: var(--text-bright); margin-left: -3px; }
+
+/* Chat and Code, the two areas: one selection that slides between them (Segments in Settings.tsx). */
+.area-switch { flex-shrink: 0; padding: 2px 8px 4px; }
+.area-switch .segments { display: flex; width: 100%; }
+.area-switch .segment { flex: 1; }
+/* A chat in the other area that works or waits: the knot's square after the area's name. */
+.area-switch .segment .dot { display: inline-block; width: 7px; height: 7px; margin: 0 0 1px 7px; vertical-align: middle; }
+
+.side-actions { padding: 4px 8px 4px; display: flex; flex-direction: column; gap: 1px; }
+.side-action, .side-search, .side-row {
+  height: 32px; width: 100%; padding: 0 8px;
+  display: flex; align-items: center; gap: 10px;
+  border: 0; border-radius: var(--radius-inline); background: none;
+  font-size: 13px; text-align: left; color: var(--text-muted);
+}
+.side-action .icon, .side-search .icon { color: var(--text-dim); flex-shrink: 0; }
+.side-action:hover, .side-action.is-active { background: var(--hover); color: var(--text-bright); }
+.side-action:hover .icon, .side-action.is-active .icon { color: var(--text-muted); }
+
+.side-search { cursor: text; }
+.side-search:focus-within { background: var(--hover); }
+.side-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--text-bright); font-size: 13px; }
+.side-search input::placeholder { color: var(--text-dim); }
+.side-search input::-webkit-search-cancel-button { display: none; }
+.side-search input:focus-visible { outline: none; }
+.side-search:has(input:focus-visible) { outline: 1px solid var(--blue); outline-offset: 2px; }
+
+.side-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+.side-group { margin-top: 14px; }
+.side-group-name {
+  margin: 0; padding: 0 8px; height: 26px; line-height: 26px;
+  font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: .04em; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.side-row { position: relative; isolation: isolate; transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.side-row:hover { background: var(--hover); color: var(--text); }
+/* A soft light that follows the pointer inside the row (useSpotlight in Sidebar.tsx). */
+.side-row::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(160px circle at var(--sx, 50%) var(--sy, 50%), rgb(236 237 239 / .04), transparent 70%);
+  opacity: 0; transition: opacity var(--dur-1) var(--ease-out);
+}
+.side-row:hover::before { opacity: 1; }
+/* The active background is one indicator that slides between rows (Sidebar.tsx). */
+.side-row.is-active { color: var(--text-bright); }
+.side-indicator {
+  position: absolute; left: 8px; right: 8px; top: 0; height: 32px;
+  background: var(--hover); border-radius: var(--radius-inline); pointer-events: none; transform-origin: 0 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.side-indicator.is-hidden { opacity: 0; }
+/* A new chat's row grows in. */
+.side-row-new { display: grid; grid-template-rows: 1fr; animation: rows-in var(--dur-3) var(--spring) backwards; }
+.side-row-new > * { min-height: 0; overflow: hidden; }
+.side-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-row-time { flex-shrink: 0; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.side-none { margin: 12px 8px; font-size: 13px; color: var(--text-dim); }
+/* Search matches in the other area: one quiet line that goes there. */
+.side-elsewhere {
+  width: 100%; height: 28px; margin-top: 6px; padding: 0 8px; border: 0; border-radius: var(--radius-inline);
+  background: none; text-align: left; font-size: 13px; color: var(--text-dim);
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.side-elsewhere:hover { color: var(--text-bright); background: var(--hover); }
+
+/* Same square as the knots on the thread. */
+.dot { width: 6px; height: 6px; flex-shrink: 0; margin-right: 4px; }
+.dot-running { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.dot-waiting { background: var(--brass); }
+
+.side-bottom { flex-shrink: 0; padding: 8px; }
+
+.rename-input {
+  width: 100%; height: 32px; padding: 0 7px;
+  background: var(--panel); border: 1px solid var(--blue-dim); border-radius: var(--radius-inline);
+  color: var(--text-bright); font-size: 13px;
+}
+.rename-input:focus-visible { outline: none; }
+
+.row-menu {
+  position: fixed; z-index: 40; min-width: 160px; padding: 4px;
+  display: flex; flex-direction: column;
+  transform-origin: 0 0;
+  animation: pop-in var(--dur-2) var(--spring) backwards;
+}
+.row-menu.is-leaving, .picker.is-leaving, .palette.is-leaving { animation: pop-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+.row-menu button { height: 30px; padding: 0 10px; text-align: left; background: none; border: 0; border-radius: var(--radius-inline); font-size: 13px; color: var(--text); }
+.row-menu button:hover, .row-menu button:focus-visible { background: var(--border); color: var(--text-bright); outline: none; }
+.row-menu button.danger { color: var(--red); }
+.row-menu-question { margin: 0; padding: 4px 10px 2px; font-size: 13px; line-height: 20px; color: var(--text-bright); }
+
+/* ── Main area ───────────────────────────────────────────────────────────── */
+
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chat { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+/* A page's part of the top row; the window's banners follow in a strip under it. */
+.chat-head { height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 20px; }
+/* Without the sidebar the row starts with the mark, where the sidebar's brand has it. */
+.no-sidebar .chat-head { padding-left: 14px; }
+.head-brand { margin-right: 2px; }
+.chat-head-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.chat-head-title h1 {
+  margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-bright);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default;
+}
+.chat-head-folder { flex-shrink: 0; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); white-space: nowrap; }
+.head-rename { max-width: 360px; height: 28px; font-size: 14px; font-weight: 600; }
+.chat-head-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.model-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+
+/* ── Picker ──────────────────────────────────────────────────────────────── */
+
+.menu-anchor { position: relative; }
+.picker {
+  position: absolute; z-index: 30; min-width: 240px; max-width: 420px; max-height: 300px; overflow-y: auto; padding: 4px;
+  animation: pop-in var(--dur-2) var(--spring) backwards;
+}
+.picker:focus-visible { outline: none; }
+/* Each list grows from the corner it hangs off. */
+.picker-below-right { top: calc(100% + 4px); right: 0; transform-origin: 100% 0; }
+.picker-below-left { top: calc(100% + 4px); left: 0; transform-origin: 0 0; }
+.picker-above { bottom: calc(100% + 6px); left: -1px; right: -1px; max-width: none; transform-origin: 0 100%; --pop-y: 4px; }
+.picker-item {
+  display: flex; align-items: baseline; gap: 12px; padding: 5px 10px;
+  border-radius: var(--radius-inline); cursor: pointer; font-size: 13px; line-height: 20px; color: var(--text);
+}
+.picker-item.is-active { background: var(--border); color: var(--text-bright); }
+.picker-label { flex-shrink: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-label.mono { font-family: var(--font-code); font-size: 12.5px; flex-shrink: 1; }
+.picker-commands { max-height: 330px; }
+.picker-commands .picker-label { min-width: 88px; }
+.picker-hint { flex: 1; min-width: 0; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-check { margin-left: auto; align-self: center; display: flex; color: var(--blue); }
+/* The pick springs into place, also on the item just picked while the list closes. */
+.picker-check .icon { animation: check-in var(--dur-2) var(--spring-soft) backwards; animation-delay: var(--dur-press); }
+.picker-empty { padding: 5px 10px; font-size: 13px; color: var(--text-dim); }
+.tone-rose { color: var(--rose); }
+
+.drop-hint {
+  position: absolute; inset: 8px; z-index: 50; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); border: 1px solid var(--blue-dim); border-radius: var(--radius-float);
+  color: var(--text-muted); font-size: 14px;
+  animation: fade-in var(--dur-2) var(--ease-out) backwards;
+}
+
+/* ── Window ──────────────────────────────────────────────────────────────── */
+
+/* Room at the row's right end for the window controls, at its left end for the macOS lights. */
+.chrome-custom .chat-head { padding-right: 146px; }
+.chrome-mac .side-top, .chrome-mac .no-sidebar .chat-head { padding-left: 76px; }
+
+/* Minimize, maximize or restore, close: square, full row height, flush with the window's corner. */
+.win-controls { position: fixed; top: 0; right: 0; z-index: 110; display: flex; }
+.win-button {
+  width: 46px; height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 0; color: var(--text);
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.win-button:hover { background: var(--hover); color: var(--text-bright); }
+.win-button:active { background: var(--border); }
+/* Inside the button: the window's edge would cut an outer ring off. */
+.win-button:focus-visible { outline-offset: -2px; }
+/* Close turns red like the system's, with a white glyph. */
+.win-close:hover { background: color-mix(in srgb, var(--red) 85%, transparent); color: #fff; }
+.win-close:active { background: color-mix(in srgb, var(--red) 70%, transparent); color: #fff; }
+
+/* While another window has the focus the row goes quiet, as a system title bar does. */
+.window-blurred :is(.side-top, .chat-head) :is(.brand, .logo-mark, h1),
+.window-blurred :is(.side-top, .chat-head) :is(.icon-button, .quiet-button):not(:hover),
+.window-blurred :is(.side-top, .chat-head) .quiet-button:not(:hover) :is(.icon, .model-name),
+.window-blurred .chat-head .menu-anchor .quiet-button:not(:hover),
+.window-blurred .win-button:not(:hover) { color: var(--text-dim); }

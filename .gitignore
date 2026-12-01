@@ -1,0 +1,40 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Tauri build output and generated files
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/android/
+src-tauri/icons/ios/
+
+# The bundled agent and Node (made by scripts/bundle-agent.mjs)
+src-tauri/resources/agent/
+src-tauri/resources/agent.tmp/
+
+# Private notes and plans
+docs/
+
+# Local settings, secrets and keys
+.env
+.env.*
+*.key
+*.pem
+.tauri/
+.claude/
+.localcode/
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and scratch output
+*.log
+npm-debug.log*
+shots/

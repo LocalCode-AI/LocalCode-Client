@@ -1,0 +1,37 @@
+[package]
+name = "localcode-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "localcode_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Kept on the same minor as the npm packages (@tauri-apps/api, cli, plugins): tauri build refuses a mismatch.
+tauri = { version = "~2.12", features = [] }
+tauri-plugin-dialog = "~2.8"
+tauri-plugin-opener = "~2.7"
+tauri-plugin-window-state = "2"
+# Checks, downloads and verifies updates from the GitHub release (tauri.conf.json > plugins.updater).
+tauri-plugin-updater = "~2.14"
+# The updater's own HTTP client (same minor as tauri-plugin-updater 2.14 uses), only to set its
+# stall limit; no features of its own.
+reqwest = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Plain paths for the bundled agent: Node cannot start a script from a Windows verbatim (\\?\) path.
+dunce = "1"
+
+[dev-dependencies]
+# The TLS provider the updater installs before its requests (see the stalled download test).
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+
+# The WebView2 memory target (see lib.rs). Exactly the versions wry uses; webview2-com
+# does not re-export windows-core, and a second copy would break the `cast` call.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.39.1"
+windows-core = "=0.62.2"

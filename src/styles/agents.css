@@ -1,0 +1,52 @@
+/* The other agents on this computer: the sidebar's "agents" group and an agent's panel (Agents.tsx). */
+
+.side-agents-box { flex-shrink: 0; max-height: 34%; overflow-y: auto; padding: 0 8px; }
+.side-agents { padding: 6px 0 2px; }
+.side-agents-none { margin: 2px 8px 6px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+
+/* The knot of the thread, 7 px and square, in the agent's state. */
+.agent-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); }
+.agent-knot.is-working { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.agent-knot.is-blocked { background: var(--brass); }
+.agent-knot.is-done { background: var(--green); }
+
+.agent-row .side-row-time { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-row.is-open { background: var(--hover); color: var(--text-bright); }
+
+/* ── The panel ───────────────────────────────────────────────────────────── */
+
+.agent-panel {
+  position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100vh - 64px);
+  display: flex; flex-direction: column; padding: 10px 12px 8px;
+  transform-origin: 0 0; --pop-y: 0px;
+  animation: pop-in var(--dur-2) var(--spring) backwards;
+}
+.agent-panel.is-leaving { animation: pop-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+
+.agent-panel-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.agent-panel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--text-bright); }
+.agent-panel-head .icon-button { margin-right: -6px; }
+.agent-panel-meta { margin: 0 0 8px 17px; }
+
+.agent-panel-answer { min-height: 0; display: flex; flex-direction: column; padding-top: 8px; border-top: 1px solid var(--ink-edge); }
+.agent-panel-label { margin: 0 0 4px; }
+.agent-panel-text { min-height: 0; max-height: 240px; overflow-y: auto; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.agent-panel-text .md > :first-child { margin-top: 0; }
+.agent-panel-text .md > :last-child { margin-bottom: 0; }
+.agent-panel-none { margin: 0; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+
+.agent-panel-send {
+  display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; padding: 6px 6px 6px 10px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-inline);
+}
+.agent-panel-send:focus-within { border-color: var(--blue-dim); }
+.agent-panel-send textarea {
+  flex: 1; min-width: 0; resize: none; padding: 4px 0; border: 0; background: none;
+  font: inherit; font-size: 13px; line-height: 20px; color: var(--text-bright);
+}
+.agent-panel-send textarea::placeholder { color: var(--text-dim-raised); }
+.agent-panel-send textarea:focus-visible { outline: none; }
+.agent-panel-send .send-button { width: 28px; height: 28px; border-radius: var(--radius-inline); }
+
+.agent-panel-note { min-height: 18px; margin: 6px 0 0; font-size: 12px; line-height: 18px; color: var(--text-dim); }
+.agent-panel-note.is-error { color: var(--red); }

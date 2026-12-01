@@ -1,0 +1,88 @@
+import { signal } from "@preact/signals";
+import type { ChatKind, ContentBlock } from "../acp/types";
+
+/** View state that the agent never sees. */
+export const sidebarOpen = signal(true);
+/** Which header picker is open; the composer's /mode and /model open them too. */
+export const headerPicker = signal<"mode" | "model" | null>(null);
+/** Files waiting to go with the next message (attach button, drops). */
+export const attachments = signal<ContentBlock[]>([]);
+/** Bumped to put the caret back into the composer. */
+export const focusComposer = signal(0);
+/** The command palette (Ctrl+K). */
+export const paletteOpen = signal(false);
+/** A chat whose title the header should start editing (the palette's "Rename chat"). */
+export const renameRequest = signal<string | null>(null);
+/** A short "Copied" line after a shortcut that has nothing else to show. */
+export const statusNote = signal<string | null>(null);
+
+const NOTE_MS = 1500;
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Shows `text` in the status line for a moment; longer for something worth reading, like a path. */
+export function showNote(text: string, ms = NOTE_MS): void {
+  statusNote.value = text;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { statusNote.value = null; }, ms);
+}
+/** A setting the settings page should scroll to and focus. */
+export const focusSetting = signal<string | null>(null);
+
+const AREA = "localcode.area";
+
+function storedArea(): ChatKind {
+  try { return localStorage.getItem(AREA) === "chat" ? "chat" : "code"; } catch { return "code"; }
+}
+
+/**
+ * Which area the sidebar and the main view show: quick chats ("chat") or project chats ("code").
+ * It follows the open chat, and the app starts where it was left.
+ */
+export const area = signal<ChatKind>(storedArea());
+
+export function setAreaValue(next: ChatKind): void {
+  area.value = next;
+  try { localStorage.setItem(AREA, next); } catch { /* not kept, the next start opens in Code */ }
+}
+
+const LAST_FOLDER = "localcode.lastFolder";
+
+export function lastFolder(): string | null {
+  try { return localStorage.getItem(LAST_FOLDER); } catch { return null; }
+}
+
+export function rememberFolder(cwd: string): void {
+  try { localStorage.setItem(LAST_FOLDER, cwd); } catch { /* not kept, the dialog just starts elsewhere */ }
+}
+
+export interface Draft { text: string; files: ContentBlock[] }
+
+// The composer's unsent text and files per chat, while the app runs.
+const drafts = new Map<string, Draft>();
+
+export function draftOf(chatId: string): Draft {
+  return drafts.get(chatId) ?? { text: "", files: [] };
+}
+
+export function keepDraft(chatId: string, text: string, files: ContentBlock[]): void {
+  if (text || files.length) drafts.set(chatId, { text, files });
+  else drafts.delete(chatId);
+}
+
+export function addAttachments(blocks: ContentBlock[]): void {
+  const seen = new Set(attachments.value.map(attachmentKey));
+  attachments.value = [...attachments.value, ...blocks.filter((b) => !seen.has(attachmentKey(b)))];
+}
+
+export function attachmentKey(b: ContentBlock): string {
+  if (b.type === "resource_link") return b.uri;
+  if (b.type === "resource") return b.resource.uri;
+  if (b.type === "image") return b.uri ?? b.data.slice(0, 64);
+  return b.text;
+}
+
+export function attachmentName(b: ContentBlock): string {
+  if (b.type === "resource_link") return b.name;
+  const uri = b.type === "resource" ? b.resource.uri : b.type === "image" ? b.uri ?? "image" : "text";
+  return decodeURIComponent(uri.split("/").pop() || uri);
+}

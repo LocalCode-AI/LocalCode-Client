@@ -1,0 +1,49 @@
+import type { JSX } from "preact";
+
+// Drawn by hand on a 16 px grid: stroke 1.5, square caps, currentColor.
+const PATHS = {
+  plus: <path d="M8 3v10M3 8h10" />,
+  search: <><circle cx="7" cy="7" r="4.25" /><path d="M10.25 10.25 13 13" /></>,
+  gear: (
+    <>
+      <path d="M12.68 6.24L14.31 6.45L14.31 9.55L12.68 9.76L12.55 10.06L13.56 11.37L11.37 13.56L10.06 12.55L9.76 12.68L9.55 14.31L6.45 14.31L6.24 12.68L5.94 12.55L4.63 13.56L2.44 11.37L3.45 10.06L3.32 9.76L1.69 9.55L1.69 6.45L3.32 6.24L3.45 5.94L2.44 4.63L4.63 2.44L5.94 3.45L6.24 3.32L6.45 1.69L9.55 1.69L9.76 3.32L10.06 3.45L11.37 2.44L13.56 4.63L12.55 5.94Z" />
+      <circle cx="8" cy="8" r="2" />
+    </>
+  ),
+  "arrow-up": <path d="M8 13V3.75M4.25 7.5 8 3.75l3.75 3.75" />,
+  stop: <rect x="4.5" y="4.5" width="7" height="7" fill="currentColor" stroke="none" />,
+  "chevron-down": <path d="M4.75 6.5 8 9.75l3.25-3.25" />,
+  "chevron-right": <path d="M6.5 4.75 9.75 8 6.5 11.25" />,
+  paperclip: <path d="M10.75 5.25 6 10a1.25 1.25 0 0 0 1.77 1.77l5-5a2.75 2.75 0 0 0-3.89-3.89l-5.13 5.13a4.25 4.25 0 0 0 6.01 6.01L13.5 10.25" />,
+  folder: <path d="M2.25 4.25h4l1.5 1.5h6v7h-11.5z" />,
+  check: <path d="M3.5 8.5 6.5 11.5 12.5 4.75" />,
+  x: <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />,
+  copy: <><rect x="5.75" y="5.75" width="7.5" height="7.5" /><path d="M10.25 2.75h-7.5v7.5" /></>,
+  retry: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.5v2.75H6" />,
+  // A wand whose tip is a knot of the thread: a skill the agent can pick up.
+  skill: <><path d="M3 13 9.25 6.75" /><rect x="9.25" y="2.75" width="4" height="4" /><path d="M5.5 2.5v2M4.5 3.5h2M12.5 9.5v2M11.5 10.5h2" /></>,
+  sidebar: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M6.25 3.25v9.5" /></>,
+} satisfies Record<string, JSX.Element>;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 16 }: { name: IconName; size?: number }): JSX.Element {
+  return (
+    <svg
+      class="icon" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** The "l" of the start-screen wordmark (╷ │ │ └), with the longer foot of the app icon. */
+export function LogoMark({ size = 16 }: { size?: number }): JSX.Element {
+  return (
+    <svg class="logo-mark" width={size} height={size} viewBox="0 0 22 22" fill="currentColor" aria-hidden="true" focusable="false">
+      <rect x="5" y="2" width="2" height="18" />
+      <rect x="5" y="18" width="11" height="2" />
+    </svg>
+  );
+}

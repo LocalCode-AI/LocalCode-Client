@@ -1,0 +1,284 @@
+<p align="center">
+  <img src="src-tauri/icons/source/app-icon.svg" width="96" alt="LocalCode Desktop app icon: a white L with a long foot on a dark rounded tile" />
+</p>
+
+<h1 align="center">LocalCode Desktop</h1>
+
+<p align="center">
+  <b>The LocalCode coding agent in a desktop window, with the model on your own machine.</b>
+</p>
+
+<p align="center">
+  <a href="#download-and-install">Download</a> &nbsp;|&nbsp;
+  <a href="https://github.com/LocalCode-AI/LocalCode">LocalCode CLI</a> &nbsp;|&nbsp;
+  <a href="https://github.com/LocalCode-AI/LocalCode-Client/releases">Releases</a>
+</p>
+
+<p align="center">
+  <img src=".github/readme/hero.png" width="880" alt="LocalCode Desktop in the middle of a chat. The sidebar lists chats grouped by project folder. The chat asks to fix a crash when config.json has no port; below it, four tool steps on a thread (read src/config.ts, search for loadConfig, edit src/config.ts, run npm test), then the answer with a TypeScript code block, and the message box at the bottom." />
+</p>
+
+## What it is
+
+LocalCode Desktop is a window for [LocalCode](https://github.com/LocalCode-AI/LocalCode), the open source coding agent that runs against a local model in Ollama or LM Studio. It is the same agent as the CLI, not a second one: it reads and edits the code in a project folder, runs commands and tests, and asks before it changes anything. Tools, modes, permissions, skills and settings all come from LocalCode itself, and the app reads the same settings and skills as the CLI. The installer brings the agent and its own Node, so the only other thing you need is a model server.
+
+## Features
+
+### A thread you can follow
+
+Every turn hangs off one thread. The model's thinking, each read, search, edit and command, and the answer appear as they happen, each step with its result. An edit arrives as a diff in a permission card: **Allow** (Enter), **Always allow in this folder**, or **Deny** (Esc). Commands the agent counts as dangerous always ask first, unless you change that in Settings.
+
+<p align="center">
+  <img src=".github/readme/thread.gif" width="760" alt="A chat running live: the question appears, the agent thinks, reads src/config.ts and searches for loadConfig. A permission card opens with a diff that adds default values for port and host, the change is allowed, the tests run, and the answer streams in with a code block." />
+</p>
+
+### Chats by project
+
+The sidebar groups chats by project folder, and a search field filters them. Ctrl+K (Cmd+K on macOS) opens a palette for chats, commands and settings, Ctrl+N starts a new chat and Ctrl+B hides the sidebar. Switching chats moves the old one out and the new one in, in the direction of the list, so you keep your place.
+
+<p align="center">
+  <img src=".github/readme/chat-switch.gif" width="760" alt="Switching between two chats in the api-server folder. The first chat slides up and out as the second comes in from below; switching back reverses the direction." />
+</p>
+
+### The message box
+
+Type `@` to mention a file from the project, `/` for commands and skills, or attach files with the clip. The chat header holds the mode (Build, Plan or Debug) and the model, and the box shows how much of the model's context the chat already uses.
+
+### Skills and settings
+
+The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings has everything the agent can be configured with: the model server and its address, the model, temperature, answer length, how tools are called, dangerous commands, trusted folders, animations and the update check. Settings > About shows the app's version and the agent's, and checks for updates.
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/readme/skills.png" alt="The Skills page: three of your own skills (commit-message, test-first, deploy-notes) and one project skill (release-notes), each with a description and an on/off switch." /></td>
+    <td width="50%"><img src=".github/readme/settings.png" alt="The Settings page: model and server settings with Ollama selected at localhost:11434, the model qwen3-coder:30b, temperature, answer length and tool calls, then agent settings with dangerous commands and one trusted folder." /></td>
+  </tr>
+</table>
+
+### A short intro
+
+At launch the L of the logo draws itself, the name comes in, and both settle onto the sidebar while the app appears underneath. It never blocks: the app is ready from the first frame. Animations follow the system's reduced motion setting and can be turned off in Settings.
+
+<p align="center">
+  <img src=".github/readme/intro.gif" width="640" alt="The launch animation: a vertical line draws the L, the name LocalCode and the line Your code, on your machine fade in, then the logo shrinks onto the sidebar as the app fades in." />
+</p>
+
+### Agents that talk to each other
+
+The LocalCode agent includes a hub that only listens on your own computer. Chats can list the other chats, send one a prompt and read its answer, and other coding agents (Claude Code, Codex, Gemini CLI, opencode) can join through `localcode agents`. Each chat still asks its own user before it runs tools. The desktop app has no view for this yet; it is a capability of the agent and the CLI.
+
+## Download and install
+
+Installers for Windows, macOS and Linux are on the [Releases](https://github.com/LocalCode-AI/LocalCode-Client/releases) page.
+
+| System | File |
+| --- | --- |
+| Windows 10 or later | `LocalCode_<version>_x64-setup.exe` (installs for the current user) or `LocalCode_<version>_x64_en-US.msi` (for managed installs) |
+| macOS 13.5 or later | `LocalCode_<version>_universal.dmg`, one app for Apple Silicon and Intel |
+| Ubuntu 22.04, Debian 12 or newer | `LocalCode_<version>_amd64.AppImage` (runs without installing) or `LocalCode_<version>_amd64.deb` |
+
+`SHA256SUMS.txt` in each release lists the checksum of every file.
+
+**You need a model server.** Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and load a model. LocalCode starts with Ollama on `localhost:11434`; pick LM Studio, another address or another model in Settings.
+
+**First start.** The apps are not code signed yet:
+
+- **Windows:** SmartScreen may say "Windows protected your PC". Click "More info", then "Run anyway".
+- **macOS:** the app is ad-hoc signed, so macOS reports an unidentified developer. On macOS 13 and 14, right-click LocalCode in Applications and choose Open, then Open again. On macOS 15 and later, try to open it once, then click "Open Anyway" in System Settings > Privacy & Security.
+
+The Linux builds are made on Ubuntu 22.04 and need glibc 2.35 and webkit2gtk 4.1. macOS 13.5 is the floor of the bundled Node 24.
+
+### Updates
+
+LocalCode updates itself from the releases of this repository. At start, at most once every 6 hours and only while the update check is on in Settings, it looks at the newest release. Only real versions are offered, never the `main` prerelease. The agent comes with the app and is updated with it.
+
+- **A newer version** shows a quiet banner: "LocalCode v0.1.1 is available", with "What's new" (the release notes), "Update" and "Later". Later hides that version until a newer one comes out.
+- **Update** downloads it, with the progress in the banner, and checks its signature. The app only installs updates signed with the LocalCode release key, whose public half is built into it. The signature also names the version it was made for, so an older release cannot be passed off as a newer one. An update that fails the check is not installed ("The update could not be verified and was not installed."). A download that gets no data for a minute is cancelled, and the banner offers "Try again".
+- **Restart now** stops running tasks the same way closing the window does, then starts the new version. On Windows the installer runs at that restart and only shows a progress window. Later on a downloaded Windows update hides it until the next start and lets go of the download, so Update downloads it again. On macOS and Linux the update is put in place before the restart, so the open window keeps working until then; installing the `.deb` asks for your password.
+- **Settings > About** says whether LocalCode is up to date and has "Check for updates", which also works with the automatic check off. An automatic check that cannot reach GitHub stays silent and tries again at the next start; "Check for updates" says what went wrong.
+
+## Privacy and resources
+
+Your code only goes to your model server. The app and its agent connect to:
+
+- your model server, which is local unless you point it elsewhere;
+- GitHub, at most once every 6 hours, to look for a newer LocalCode release when the update check is on in Settings, and to download it when you click Update;
+- the download of a missing language server the first time one is needed, when "install language servers" is on;
+- web pages, when you ask the agent to look something up.
+
+There is no account and no API key. The fonts and icons are bundled, so the window itself makes no requests.
+
+On Windows 11 with the release build, 30 seconds after one chat turn, the app, its WebView2 processes and the agent together use about 150 MB of private memory: 146 to 152 MB over five runs before the current visual design, and 151 to 156 MB with it (measured with a debugging port attached, which adds a little). In the first of those measurements the working set, which also counts memory shared with other processes, was about 420 MB, and about 121 MB with the window minimized. [Memory in detail](#memory-in-detail) has the breakdown.
+
+## Development
+
+```
+npm install
+npm run tauri dev
+```
+
+This needs Node, Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. `npm run build` type-checks and builds the frontend, and `npm test` runs the tests (Vitest).
+
+### In a normal browser
+
+`scripts/dev-bridge.mjs` stands in for the Tauri shell, so the UI also runs in a browser at http://localhost:1420. It starts the agent with `node $LOCALCODE_AGENT_JS acp` in your home folder, so give it an absolute path:
+
+```
+LOCALCODE_AGENT_JS=/path/to/LocalCode/dist/localcode.js npm run bridge
+npm run dev
+```
+
+### Mock agent
+
+`scripts/mock-agent.mjs` is a scripted stand-in for the agent, for development only, with no model server needed. A short prompt such as `hi` gets a one-line reply. A longer one streams thinking, a read, a search, an edit that asks for permission, a test run and a Markdown answer. Prompts containing `long run`, `long history`, `tokens`, `offline` or `missing model` show longer runs, a 2000-message chat, a cut-off answer and the two connection errors. Chats live in memory until the bridge restarts.
+
+```
+LOCALCODE_AGENT_JS=$PWD/scripts/mock-agent.mjs npm run bridge
+```
+
+### Which agent the app starts
+
+1. `LOCALCODE_AGENT_JS`, run with `node` from `PATH`. This is for working on the CLI.
+2. The agent bundled in the app's resources.
+3. A global npm install of `localcode-agent`. Only a build without a bundle gets this far: a debug build, or a release built with `LOCALCODE_ALLOW_NO_AGENT=1`.
+
+The app compares the agent's version with the bundled `VERSION` it was built with. When both are release versions and they differ (usually because of `LOCALCODE_AGENT_JS`), the agent keeps running and the app shows a quiet notice in the banner area and in Settings > About, once for each pair of versions. An agent from before the desktop app has no `acp` mode and exits at once; the app then says that this LocalCode is too old.
+
+### Bundling the agent
+
+The installed app brings its own Node and the LocalCode agent it was built with, so it runs on a machine without Node and never picks up an older global `localcode-agent`. Fill `src-tauri/resources/agent/` before building the installer:
+
+```
+node scripts/bundle-agent.mjs
+npm run tauri build
+```
+
+The installers land in `src-tauri/target/release/bundle/` (on Windows NSIS `.exe` and `.msi`). A release build fails when `src-tauri/resources/agent/VERSION` is missing, so an installer never ships without its agent by accident. Set `LOCALCODE_ALLOW_NO_AGENT=1` to build one anyway.
+
+<details>
+<summary><b>What the bundle script does</b></summary>
+
+`scripts/agent-version.json` pins what goes into the bundle:
+
+- `node`: the Node version (the 24 LTS line).
+- `nodeSha256`: the SHA256 of Node's archive for each platform (`win-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`). Copy them from the release's `SHASUMS256.txt` on nodejs.org when you change the Node version. A target without a pin fails.
+- `cli`: the git ref of [LocalCode-AI/LocalCode](https://github.com/LocalCode-AI/LocalCode) to build, `main` for now. The script resolves the ref to a commit, builds that commit and writes it to `COMMIT` in the bundle. For a release, pin a tag or a commit SHA, so that two builds of the same app commit get the same agent.
+
+The script:
+
+- fetches the pinned ref into `~/.cache/localcode-desktop/cli`, checks out the resolved commit, and runs `npm ci` and `npm run build`. Git runs with hooks turned off and without the `file://` transport.
+- installs the CLI's production dependencies (`npm ci --omit=dev --omit=optional`) in a staging folder of its own, again whenever the CLI's `package.json` or `package-lock.json` changes. The only optional dependency is a native addon of the Discord presence, which needs a compiler and which the agent does without.
+- downloads Node from nodejs.org and checks the archive against the pinned SHA256; a mismatch fails the build, and the release's `SHASUMS256.txt` has to list the same digest. Only the `node` binary and its license are kept.
+- writes `node` (or `node.exe`), `localcode.js` with its chunks, `node_modules/`, `package.json`, `VERSION` and `COMMIT` to `src-tauri/resources/agent/`, and prints the version and the commit.
+- starts the bundled agent with `acp` when the target is this machine, and checks that it answers `initialize` and `_localcode/info` with its version.
+
+Downloads and the clone are cached under `~/.cache/localcode-desktop/`, so a second run needs no network for Node. The folder is rebuilt from scratch on every run, and a failed run keeps the old one. In CI, cache only `~/.cache/localcode-desktop/node/` (the archives are checked against the pins on every run). Do not cache `cli/` and `deps/`: the script trusts what it finds there.
+
+Options:
+
+- `--src <path>` (or `LOCALCODE_SRC`) builds a local CLI checkout instead of the pinned ref, for example one with changes that are not pushed yet. A checkout that already has `node_modules` only gets `npm run build`. `COMMIT` then names the checkout's commit, with `-dirty` when its source has changes. What a build leaves behind (`dist/`, `node_modules/`, `coverage/`, `*.tsbuildinfo`) does not count, so CI's fresh checkout never shows `-dirty`.
+- `--target <rust-triple>` picks the platform, by default this machine: `x86_64-pc-windows-msvc`, `x86_64-apple-darwin`, `aarch64-apple-darwin`, `universal-apple-darwin` or `x86_64-unknown-linux-gnu`. `aarch64-pc-windows-msvc` and `aarch64-unknown-linux-gnu` work once their archives are pinned in `nodeSha256`. Node has no universal macOS binary, so `universal-apple-darwin` downloads both and joins them with `lipo`, which only runs on macOS.
+
+macOS: the bundled `node` is executable in the bundle. When the app gets signed, sign it too with `codesign --force --options runtime`, because notarization checks every binary inside the app.
+
+</details>
+
+### Memory in detail
+
+<details>
+<summary><b>How the memory was measured and trimmed</b></summary>
+
+Measured on 2026-11-30 on Windows 11 with the release build, 30 seconds after one chat turn, with the window idle and focused. WebView2 remote debugging was attached to drive the chat turn; it adds a little to the browser process, the same before and after. The totals add up the app process, all its `msedgewebview2.exe` child processes and the `node` agent with its `conhost.exe`. Private bytes is memory owned only by the process, and the number the 150 MB budget counts. Working set is the memory in RAM, including pages shared with other processes.
+
+Before:
+
+| Part | Working set | Private bytes |
+| --- | --- | --- |
+| LocalCode app | 28 to 35 MB | 6 MB |
+| WebView2 (6 processes) | 366 to 380 MB | 151 to 161 MB |
+| Node agent | 73 to 76 MB | 82 to 84 MB |
+| Total | 475 to 491 MB | 241 to 251 MB |
+
+What each measure saved (private bytes):
+
+- The agent no longer loads the terminal UI in `localcode acp` mode: Ink, React and the TUI load through `import()` only when the terminal UI starts. About 22 MB (agent 82 MB down to 60 MB).
+- The agent runs its libuv thread pool with 2 threads instead of 4 on Windows, where every pool thread commits an 8 MB stack. About 16 MB (agent 60 MB down to 44 MB). Shell commands the agent runs still get the default pool size.
+- WebView2 runs with `--disable-gpu`, so pages are drawn in software. About 45 MB (WebView2 152 MB down to 106 MB). On the test machine, a fast desktop with a 180 Hz display, a long streamed answer still scrolled at the full frame rate. Slower machines and 4K screens were not tested.
+- `--in-process-gpu` together with `--disable-gpu` runs the compositor inside the browser process, which removes one process and saved another 9 to 12 MB. On its own, with the hardware GPU, the same flag added about 10 MB.
+- When the window is minimized or hidden, the app sets the WebView2 memory target to low, and back to normal when the window is restored, shown or focused. The WebView2 working set then drops from about 320 MB to about 20 MB, but private bytes only by about 3 MB.
+- `--renderer-process-limit=1`, `--disable-extensions`, `--disable-background-networking`, `--disable-component-update` and `--no-pings` changed nothing beyond the measuring noise of about 5 MB, so they are not used. `--max-old-space-size` on the agent saved about 1.5 MB, because its JavaScript heap is only about 11 MB, so it is not used either.
+
+After:
+
+| Part | Working set | Private bytes |
+| --- | --- | --- |
+| LocalCode app | 27 MB | 5 MB |
+| WebView2 (5 processes) | 318 to 320 MB | 94 to 100 MB |
+| Node agent | 67 MB | 45 to 46 MB |
+| Total | 420 to 422 MB | 146 to 152 MB, typically 148 MB |
+| Total, window minimized | about 121 MB | about 145 MB |
+
+Most of what is left is a floor. WebView2 needs a browser process (about 34 MB), a renderer for the page (about 32 MB), a network service (about 12 MB), a storage service (about 7 MB) and a crash handler (about 4 MB). A Node process with nothing loaded takes about 18 MB, and the agent's code and state add about 27 MB. A single libuv thread would save another 8 MB, but file reads, DNS lookups and compression would then wait for each other.
+
+The current visual design (type, motion and the chat switch) came later. Measured the same way, with four chat switches added, the total is 151 to 156 MB. The extra few MB sit in the page's renderer and are mostly caches the engine gives back under memory pressure; no single effect owns them.
+
+The WebView2 flags are set in `src-tauri/src/lib.rs` when the main window is built. Setting our own flags replaces Tauri's defaults, so the app repeats them: `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`, copied from Tauri 2.12. Check them again when Tauri is updated.
+
+To keep the GPU, start the app with the environment variable `LOCALCODE_GPU=1`. The window then gets only Tauri's default flags, which costs about 55 MB more private memory. Typing with an IME (for example Japanese or Chinese input) has not been tested with software rendering.
+
+</details>
+
+## Releases and updates
+
+`.github/workflows/release.yml` builds the installers for Windows, macOS and Linux on every push to `main` and publishes them on the Releases page. Pushes that only change `docs/` or Markdown files are skipped.
+
+The version in `package.json` (which `src-tauri/tauri.conf.json` reads) decides what a push publishes:
+
+- **The version went up** (no tag `v<version>` yet): the workflow publishes `LocalCode Desktop v<version>` and tags the commit. This is the "latest" release, the one an updater is pointed at. A released version never changes again.
+- **The version is unchanged** (the tag exists): the workflow replaces the prerelease `main` (tag `main-latest`, moved to the new commit) with this build. Every push gives installers, named with the current version.
+
+To publish a version, raise `version` in `package.json` and push to `main`. The release notes list the subject of every commit since the last `v*` tag, one line each, without merge commits, so write commit subjects for the people who read the notes. A `@name` in a subject notifies that GitHub user; put handles and code such as `@types/node` in backticks. Pin `cli` in `scripts/agent-version.json` to a tag or a commit before a release; the workflow warns when it is a branch.
+
+Each versioned release also carries `latest.json` and the signed update packages (`*.sig` next to them), which the app's updater reads from `https://github.com/LocalCode-AI/LocalCode-Client/releases/latest/download/latest.json` (set in `src-tauri/tauri.conf.json` under `plugins.updater`). The notes in `latest.json` are the same commit subjects, and the app shows them under "What's new". The `main` prerelease has no `latest.json` and no signed update packages, so installed apps are only offered versions, and every package signed as version X is release X. Update packages are signed in CI with the secrets below; a local `npm run tauri build` makes the installers without them, and without update packages.
+
+The update key is minisign, separate from code signing. Its public key is in `tauri.conf.json`, its private key only in the GitHub secrets and in the owner's backup. Run `npm run updater:keygen` to read how to replace it; a new key cuts every installed version off from updates, so do that only if the private key is lost or has leaked.
+
+<details>
+<summary><b>How the workflow runs</b></summary>
+
+1. `prepare` reads the version, checks for the tag, resolves the pinned CLI ref to one commit, writes the release notes and creates the release as a draft. Drafts from an earlier failed run are deleted first.
+2. `build` runs on `windows-latest` (`x86_64-pc-windows-msvc`), `macos-latest` (`universal-apple-darwin`) and `ubuntu-22.04` (`x86_64-unknown-linux-gnu`). Each checks out the CLI at that commit, runs `node scripts/bundle-agent.mjs --target <triple> --src <checkout>`, builds with `tauri-apps/tauri-action` and uploads into the draft. It then opens the `.deb`, the AppImage, the `.app` and the `.dmg` and checks that the bundled `node` is executable and runs, and on macOS that it holds both architectures and that the app is ad-hoc signed.
+3. `publish` downloads what the builds uploaded and checks that every installer is there. For a versioned release it points every URL in `latest.json` at the release's own download links under `v<version>` (tauri-action writes API links), checks that each names a file of the release and uploads it again. It adds `SHA256SUMS.txt` and publishes the draft. Only then does the tag appear. For `main`, it first deletes the old prerelease and its tag. After a versioned release it fetches `latest.json` the way an installed app does and checks that every file in it downloads.
+
+If a build fails, nothing is published: the draft stays until the next run removes it. Two pushes in a row run one after the other; if several pushes wait, only the newest runs. If `latest.json` comes out incomplete, use "Re-run all jobs", not "Re-run failed jobs". Re-running an older run never moves the `main` prerelease back to an older commit.
+
+A run started by hand from the Actions tab is a dry run by default: it bundles the agent and builds the app on all three systems (`tauri build --no-bundle`), without installers and without touching releases. Use it to check a branch. Unticking "dry run" on `main` publishes like a push.
+
+</details>
+
+<details>
+<summary><b>Setting up the repository once</b></summary>
+
+The order for the very first release, from the CLI to the checks after the run, is in [RELEASING.md](RELEASING.md).
+
+1. In Settings > Actions > General, allow GitHub Actions, and under "Workflow permissions" choose "Read and write permissions". Without that the workflow cannot create releases ("Resource not accessible by integration").
+2. Leave "Release immutability" (Settings > General > Releases) off: it would stop the workflow from replacing the `main` prerelease.
+3. Before the first release, add the secrets `TAURI_SIGNING_PRIVATE_KEY` (the content of the private key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (Settings > Secrets and variables > Actions). They sign the update packages. Without them the installers are still built and the run shows a warning, but that release has no `latest.json` and installed apps are not offered it. Never commit the private key.
+
+Code signing for macOS (Developer ID and notarization) and Windows is prepared as commented settings in the workflow.
+
+</details>
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=LocalCode-AI%2FLocalCode-Client&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=LocalCode-AI/LocalCode-Client&type=date&legend=top-left&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=LocalCode-AI/LocalCode-Client&type=date&legend=top-left" />
+    <img alt="Star history of LocalCode Desktop" src="https://api.star-history.com/svg?repos=LocalCode-AI/LocalCode-Client&type=date&legend=top-left" />
+  </picture>
+</a>
+
+## License
+
+The license for LocalCode Desktop has not been chosen yet. Until it is, no license is granted for this repository. The [LocalCode CLI](https://github.com/LocalCode-AI/LocalCode) it bundles is MIT licensed.

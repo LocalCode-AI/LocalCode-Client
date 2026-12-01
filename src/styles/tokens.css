@@ -1,0 +1,33 @@
+:root {
+  --bg: #0D1015;
+  --panel: #1C1E24;
+  --text-bright: #ECEDEF;
+  --text: #D3D5DA;
+  --text-muted: #A2A7B0;
+  --text-dim-raised: #838993;  /* --text-dim for small text on --panel (fields): AA there (4.7:1) */
+  --text-dim: #7E848E;  /* AA on --bg (5.1:1) and on the ink surfaces (4.7:1) */
+  --text-faint: #5A606A;
+  --text-ghost: #43474F;
+  --blue: #5FA8FF;
+  --blue-soft: #A3CBFF;
+  --blue-dim: #1C3557;
+  --green: #8CD39B;
+  --red: #EE7D7D;
+  --brass: #E0B868;
+  --rose: #EE98AE;
+  --code: #C9B6E8;
+  --border: #2A2E36;
+  --hover: #171A20;
+
+  /* Ink: the one material for what floats (composer, palette, pickers, the permission card) and,
+     with the small radius, for what sits inline (code, output, your messages). A step above --bg,
+     a hairline at 8 % of the foreground and a 1 px light on its top edge. */
+  --ink: #15181E;
+  --ink-edge: rgb(236 237 239 / .08);
+  --ink-light: inset 0 1px 0 rgb(255 255 255 / .04);
+  --ink-shadow: 0 18px 40px -18px rgb(0 0 0 / .7), 0 2px 8px rgb(0 0 0 / .18);
+  --radius-float: 14px;
+  --radius-inline: 8px;
+  /* The empty state's ghost word: architecture, not text. */
+  --ghost: rgb(236 237 239 / .035);
+}

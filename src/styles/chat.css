@@ -1,0 +1,272 @@
+/* The conversation: your messages, the thread with its knots, the answer. */
+
+.chat { position: relative; }
+.scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+/* 760 px of text plus the gutters. */
+.column { max-width: 808px; margin: 0 auto; padding: 20px 24px 8px; }
+.column-empty { min-height: 100%; display: flex; }
+
+/* content-visibility clips paint to the box, so leave room for the knots across the line and for
+   the turn's number left of it. */
+.turn { margin-left: -40px; padding: 0 0 28px 40px; content-visibility: auto; contain-intrinsic-size: auto 240px; }
+
+/* The turn's number at the head of its thread: a micro label in the gutter, left of the first knot. */
+.turn-index { position: relative; height: 0; }
+.turn-index > span {
+  position: absolute; right: calc(100% + 10px); top: 7px;
+  font-family: var(--font-code); font-size: 10px; line-height: 14px; letter-spacing: .04em;
+  color: var(--text-faint); font-variant-numeric: tabular-nums; user-select: none;
+}
+.turn.is-live { content-visibility: visible; }
+
+/* ── Your message ────────────────────────────────────────────────────────── */
+
+.user { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 18px; }
+.user-text {
+  max-width: 80%; padding: 10px 16px; border-radius: var(--radius-float);
+  background: var(--ink); border: 1px solid var(--ink-edge); box-shadow: var(--ink-light); color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* A message another agent (or you, from elsewhere) sent: its sender above the bubble. */
+.user-from { margin-bottom: 4px; font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .04em; color: var(--text-muted); }
+/* Your message comes up from the composer. */
+.turn.is-live .user { animation: send-in var(--dur-3) var(--spring) backwards; }
+
+/* ── The thread ──────────────────────────────────────────────────────────── */
+/* Each step draws its own piece of the line so the ends can be shaped. */
+
+.thread { position: relative; }
+.step { position: relative; padding-left: 20px; }
+.step::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--text-ghost); }
+
+/* Knot rows are 28 px; the knot's centre (14 px) is where the line may start or stop. */
+.thread > .step-tool:first-child::before { top: 14px; }
+.thread.ends-on-knot > .step:last-child::before { bottom: auto; height: 14px; }
+.thread.ends-on-knot > .step-tool:first-child:last-child::before { display: none; }
+
+.step-text { padding-top: 4px; padding-bottom: 4px; }
+.step-text + .step-text { padding-top: 8px; }
+.step-tool + .step-text { padding-top: 8px; }
+.step-text + .step-tool { padding-top: 4px; }
+.step-text + .step-tool .knot { top: 14px; }
+.thread > .step-text + .step-tool:last-child::before { height: 18px; }
+
+/* The answer hangs off the thread's end: └ at the middle of its first line. */
+.step-answer::before { bottom: auto; height: 16px; }
+.step-answer::after { content: ""; position: absolute; left: 0; top: 16px; width: 12px; height: 1px; background: var(--text-ghost); }
+.step-tool + .step-answer::before, .step-text + .step-answer::before { height: 20px; }
+.step-tool + .step-answer::after, .step-text + .step-answer::after { top: 20px; }
+
+/* The signature moment. A new step's line grows down from the last knot, then its knot settles in
+   (growStep in motion.tsx); the answer's tick draws across. */
+.thread > .step[data-grow]::before {
+  transform-origin: 50% 0;
+  animation: thread-grow var(--dur-3) var(--spring) backwards;
+  animation-delay: calc(-1 * var(--grow-elapsed));
+}
+.turn.is-live .thread > .step[data-grow] > .knot {
+  animation: knot-in var(--dur-3) var(--spring-soft) backwards;
+  animation-delay: calc(var(--dur-3) / 2 - var(--grow-elapsed));
+}
+/* With the knot, the step's row comes in from the thread's side. */
+.turn.is-live .thread > .step[data-grow] > .tool-row {
+  animation: step-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-3) / 2 - var(--grow-elapsed));
+}
+/* While it grows, the new line also covers the piece below the knot above, so the growth is one
+   stroke. !important: these beat the static shapes above, for that moment only. */
+.thread > .step[data-grow="tail"]::before { top: var(--grow-top) !important; bottom: auto !important; height: var(--grow-h) !important; }
+.thread > .step:has(+ .step[data-grow="tail"])::before { bottom: auto !important; height: var(--grow-cut) !important; }
+.turn.is-live .step-answer::after { transform-origin: 0 50%; animation: tick-draw var(--dur-2) var(--ease-out) backwards; }
+
+.knot {
+  position: absolute; left: -3px; top: 10px; width: 7px; height: 7px; background: var(--text-faint);
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.knot-running .knot { background: var(--blue); }
+/* Only a turn that is running breathes; anything left behind stays still. */
+.turn.is-live .knot-running .knot { animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.knot-failed .knot { background: var(--red); }
+.knot-waiting .knot { background: var(--brass); }
+
+/* The thread reads as a log: each step in the code font, the verb quiet, its target a step brighter. */
+.tool-row {
+  width: 100%; min-height: 28px; padding: 4px 0;
+  display: flex; align-items: center; gap: 8px;
+  background: none; border: 0; text-align: left;
+  font-family: var(--font-code); font-size: 12.5px; line-height: 20px; color: var(--text-dim);
+}
+button.tool-row { transition: color var(--dur-press) var(--ease-out); }
+button.tool-row:hover { color: var(--text-muted); }
+.tool-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-target { color: var(--text-muted); }
+
+.status-mark { flex-shrink: 0; width: 16px; display: flex; align-items: center; justify-content: center; }
+.status-mark.is-done { color: var(--green); }
+.status-mark.is-failed { color: var(--red); }
+.status-mark.is-cancelled { color: var(--text-dim); }
+
+.tool-body { padding: 2px 0 10px; }
+.tool-output {
+  margin: 0; max-height: 320px; overflow: auto; padding: 10px 12px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline);
+  font-family: var(--font-code); font-size: 12.5px; line-height: 1.5; color: var(--text-muted);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* ── Thinking ────────────────────────────────────────────────────────────── */
+
+.thinking-toggle {
+  height: 24px; padding: 0; display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: 0; font-size: 13px; color: var(--text-dim);
+}
+.thinking-toggle { transition: color var(--dur-press) var(--ease-out); }
+.thinking-toggle:hover { color: var(--text-muted); }
+.thinking-toggle .icon { margin-left: -2px; transition: transform var(--dur-1) var(--spring); }
+.thinking.is-open .thinking-toggle .icon { transform: rotate(90deg); }
+/* While it thinks, one light sweep when the label appears. */
+.thinking-toggle .sweep { --sweep-base: var(--text-dim); --sweep-light: var(--text); }
+.thinking-text {
+  padding: 2px 0 8px 16px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: 14px; line-height: 1.6; color: var(--text-muted);
+}
+.thinking + .md { margin-top: 6px; }
+
+/* ── Answer actions ──────────────────────────────────────────────────────── */
+
+.answer-actions { display: flex; gap: 2px; margin: 8px 0 0 -6px; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
+.turn:hover .answer-actions, .turn:last-of-type .answer-actions, .answer-actions:focus-within { opacity: 1; }
+
+/* Notices after the answer sit below the tick, off the thread. */
+.step-answer ~ .step::before { display: none; }
+.turn-retry { padding: 6px 0 0 12px; }
+/* Nothing to retry while a turn runs (a class on the column, so finished turns do not re-render). */
+.column.is-running .retry-button, .column.is-running .turn-retry { display: none; }
+
+.step-notice { padding-top: 4px; padding-bottom: 4px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.step-notice.notice-error { color: var(--red); }
+
+/* ── Diff ────────────────────────────────────────────────────────────────── */
+
+.diff {
+  max-height: 320px; overflow: auto; padding: 6px 0;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline);
+  font-family: var(--font-code); font-size: 12.5px; line-height: 1.6;
+}
+.diff-line { display: grid; grid-template-columns: 5ch 5ch 2.5ch 1fr; width: max-content; min-width: 100%; padding-right: 12px; white-space: pre; }
+.diff-num { padding-right: 1.5ch; text-align: right; color: var(--text-dim); user-select: none; }
+.diff-sign { text-align: center; user-select: none; }
+.diff-same { color: var(--text-muted); }
+.diff-add { color: var(--green); }
+.diff-del { color: var(--red); }
+.diff-gap { padding: 2px 0 2px 12.5ch; font-family: var(--font-ui); font-size: 12px; color: var(--text-dim); }
+
+/* ── Permission: the ink card, framed in brass ───────────────────────────── */
+
+/* It opens from its knot (Collapse) and rises. Its brass frame (the border below) is its rest
+   state; on top, one pass of light draws round the edge as it opens and fades (PermissionEdge: an
+   SVG rect, its geometry in attributes), so the card is framed even where that never plays. */
+.permission { position: relative; margin: 2px 0 10px; padding: 16px 18px 18px; animation: page-in var(--dur-3) var(--ease-out) backwards; }
+.permission::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--brass) 70%, transparent); border-radius: inherit;
+}
+.permission-edge { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: hidden; pointer-events: none; }
+/* Its stroke is centred on the box's edge: the half inside lies on the frame. */
+.permission-edge rect {
+  fill: none; stroke: var(--brass); stroke-width: 2px; stroke-dasharray: 1; opacity: 0;
+  animation: edge-draw var(--dur-5) var(--ease-out) backwards; animation-delay: var(--dur-2);
+}
+/* Inside the card, its diff or output sits a step down, in a well. */
+.permission :is(.diff, .tool-output) { background: var(--bg); }
+.permission.is-dangerous::before { border-color: var(--red); }
+.permission.is-dangerous .permission-edge rect { stroke: var(--red); }
+.permission-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-bright); overflow-wrap: anywhere; }
+.permission-reason { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.permission-diff, .permission .tool-output { margin-top: 12px; }
+.permission-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ── Empty states ────────────────────────────────────────────────────────── */
+
+.empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px 24px 64px; text-align: center;
+}
+/* Everything but the ghost word stands in front of it. */
+.empty > :not(.ghost) { position: relative; }
+.empty-line { margin: 4px 0 0; font-size: 14px; color: var(--text-dim); }
+.empty-examples { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 22px; }
+.example {
+  padding: 6px 12px; background: none; border: 0; border-radius: var(--radius-inline);
+  font-size: 14px; color: var(--text-muted);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.example:hover { background: var(--hover); color: var(--text-bright); }
+
+/* The greeting: display serif, one italic word in the muted tone (never a brighter one). */
+.greeting {
+  margin: 0; font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(40px, 4.6vw, 60px); line-height: .95; letter-spacing: -.02em; color: var(--text-bright);
+}
+.greeting em { font-style: italic; color: var(--text-muted); padding-right: .04em; }
+.greeting + .empty-line { margin-top: 16px; }
+
+/* The ghost word: a name set edge to edge behind the greeting, a few percent of the foreground.
+   Its size comes from its measured width (--fit, see Ghost in Empty.tsx), so CSS keeps it fitted. */
+.ghost {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  container-type: size;
+}
+.ghost-word {
+  font-family: var(--font-display); font-weight: 400; white-space: nowrap;
+  font-size: min(calc(94cqi / var(--fit, 6)), 56cqh); line-height: .8; letter-spacing: -.03em;
+  color: var(--ghost);
+  /* The greeting sits on the word's upper half, like a line set over a block of type. */
+  translate: 0 -.1em;
+}
+
+/* The empty state's entrance: the greeting word by word, then the line and the prompts one after
+   another, blur to sharp; behind them the ghost word fades in slowly and never moves. */
+.empty { --reveal-rise: var(--rise-2); --reveal-blur: var(--blur-in); }
+.empty > *, .empty-examples > *, .greeting > .gw {
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-2));
+}
+.empty > .empty-examples, .empty > .greeting { animation: none; }
+.empty > .ghost { animation: fade-in var(--dur-5) var(--ease-in-out) backwards; }
+.greeting > .gw { display: inline-block; white-space: pre; }
+.greeting > .gw:nth-child(2) { --i: .5; }
+.greeting > .gw:nth-child(3) { --i: 1; }
+.greeting > .gw:nth-child(4) { --i: 1.5; }
+.greeting > .gw:nth-child(5) { --i: 2; }
+.empty > :nth-child(3) { --i: 2; }
+.empty > :nth-child(4) { --i: 3; }
+.empty-examples > :nth-child(1) { --i: 3.5; }
+.empty-examples > :nth-child(2) { --i: 4; }
+.empty-examples > :nth-child(3) { --i: 4.5; }
+.empty > .onboarding-model { --i: 5; }
+/* A new chat's composer settles last, after the prompts. */
+.chat-empty > .composer-wrap {
+  --reveal-rise: var(--rise-3);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards; animation-delay: calc(5 * var(--stagger-2));
+}
+
+/* A new quick chat: the greeting and the composer stand together in the middle of the view, a little
+   above it, with the ghost word behind the whole view. The first message sends the composer down
+   to its dock (useCentredMove in Composer.tsx). */
+.chat-quick.chat-empty > .scroll { flex: 0 1 auto; margin-top: auto; position: static; }
+.chat-quick.chat-empty > .composer-wrap { margin-bottom: auto; padding-bottom: 12vh; animation-delay: calc(3 * var(--stagger-2)); }
+.empty-quick { padding: 24px 24px 28px; }
+
+/* A streamed answer: each new block rises in once; the words inside never move. The answer's first
+   paragraph comes in word by word instead, blur to sharp, each batch of words a little apart
+   (--word-delay, set by Markdown as they arrive). */
+.turn.is-live .md > * { animation: rise-in var(--dur-3) var(--ease-out) backwards; }
+.md .w { display: inline-block; --word-delay: 0s; }
+.md a .w { text-decoration: inherit; }
+.turn.is-live .md > p.words { animation: none; }
+.turn.is-live .md > p.words .w {
+  --reveal-rise: var(--rise); --reveal-blur: var(--blur-out);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards; animation-delay: var(--word-delay);
+}

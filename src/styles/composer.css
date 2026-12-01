@@ -1,0 +1,80 @@
+/* The composer: a floating dock of ink under the conversation, inset from the column's edges. */
+
+.composer-wrap { flex-shrink: 0; width: 100%; max-width: 808px; margin: 0 auto; padding: 4px 36px 22px; }
+
+/* The context in use: a hairline over the dock, inset to its corners; it grows with the count. */
+.usage { height: 2px; margin: 0 14px 8px; overflow: hidden; background: var(--hover); border-radius: 1px; }
+.usage-fill { height: 100%; background: var(--text-faint); transform-origin: 0 50%; transition: transform var(--dur-3) var(--ease-out); }
+.usage-fill.is-high { background: var(--brass); }
+.usage-fill.is-full { background: var(--red); }
+
+/* The ink material (base.css) with room inside for its rounded corners. */
+.composer { position: relative; padding: 14px 10px 10px 16px; cursor: text; }
+.composer.is-focused { border-color: var(--blue-dim); }
+
+/* Follows the text's height, so the textarea itself never animates; quick, so a new line is not clipped for long. */
+.composer-field { overflow: hidden; transition: height var(--dur-press) var(--ease-out); }
+
+.composer textarea {
+  display: block; width: 100%; min-height: 24px; max-height: 40vh; padding: 0 4px 0 0;
+  resize: none; overflow-y: auto; border: 0; background: none;
+  font-size: 15px; line-height: 1.6; color: var(--text-bright);
+}
+.composer textarea::placeholder { color: var(--text-dim); }
+.composer textarea:focus-visible { outline: none; }
+
+.composer-bar { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 0 -6px; }
+.composer-send { display: flex; align-items: center; gap: 12px; }
+
+/* The send button. Its colour follows its state (send, stop, nothing to send) at --dur-1; the hover
+   is a layer of its own that answers at once. It leans a little toward a near pointer (useMagnet,
+   --mx and --my): quick on the way in, slower on the way back. */
+.send-slot { display: flex; }
+.send-button {
+  position: relative; isolation: isolate;
+  width: 30px; height: 30px; padding: 0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 10px; background: var(--blue); color: var(--bg);
+  translate: var(--mx, 0px) var(--my, 0px);
+  transition: transform var(--dur-press) var(--ease-out), translate var(--dur-3) var(--ease-in-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.send-button.is-pulled {
+  transition: transform var(--dur-press) var(--ease-out), translate var(--dur-2) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.send-button::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--blue-soft); opacity: 0; transition: opacity var(--dur-press) var(--ease-out);
+}
+.send-button:hover:not(:disabled)::before { opacity: 1; }
+.send-button:disabled { background: var(--text-ghost); color: var(--panel); }
+.send-button .roll { --roll-h: 16px; }
+
+/* Once, as the field gets its first character: a ring of light goes round the button and fades. */
+.send-ring {
+  position: absolute; inset: -4px; border-radius: 14px; padding: 1.5px; overflow: hidden; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ring-fade var(--dur-ring) var(--ease-in-out) both;
+}
+.send-ring::before {
+  content: ""; position: absolute; inset: -50%;
+  background: conic-gradient(from 0deg, transparent 0 50%, var(--blue-dim) 70%, var(--blue-soft) 92%, transparent 100%);
+  animation: ring-turn var(--dur-ring) var(--ease-in-out) both;
+}
+
+.usage-label { white-space: nowrap; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip {
+  height: 24px; padding: 0 2px 0 8px; display: inline-flex; align-items: center; gap: 2px;
+  border: 1px solid var(--ink-edge); border-radius: var(--radius-inline);
+  font-family: var(--font-code); font-size: 12px; color: var(--text-muted);
+}
+.chip-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-remove {
+  width: 20px; height: 20px; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 6px; color: var(--text-dim);
+}
+.chip-remove:hover { color: var(--text-bright); background: var(--border); }

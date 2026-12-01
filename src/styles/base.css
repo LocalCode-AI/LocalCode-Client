@@ -1,0 +1,66 @@
+/* Instrument Serif (SIL OFL 1.1, assets/fonts/OFL.txt), cut to Latin and bundled: never fetched. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument-serif-regular-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --font-ui: -apple-system, "Segoe UI Variable", "Segoe UI", system-ui, Ubuntu, Cantarell, sans-serif;
+  --font-code: "Cascadia Mono", "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+  /* For a few headline moments only: the greeting, page titles, the intro's line. */
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+}
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+#app { height: 100%; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+::selection { background: var(--blue-dim); color: var(--text-bright); }
+
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+
+:focus { outline: none; }
+:focus-visible { outline: 1px solid var(--blue); outline-offset: 2px; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--text-ghost) transparent; }
+
+.mono { font-family: var(--font-code); }
+
+/* Metadata (times, token counts, the folder, turn numbers): small mono labels, never capitals. */
+.micro { font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .04em; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* The ink material, floating: the composer dock, the palette, pickers, menus, the permission card, an agent's panel. */
+.composer, .palette, .picker, .row-menu, .permission, .status-note, .agent-panel {
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+kbd { font-family: var(--font-ui); font-size: 12px; }
+
