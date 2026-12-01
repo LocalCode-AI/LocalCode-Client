@@ -117,8 +117,10 @@ export class AcpClient {
       return;
     }
     try {
-      const outcome = await handler(params as PermissionRequest);
-      this.send({ jsonrpc: "2.0", id, result: { outcome } });
+      const answer = await handler(params as PermissionRequest);
+      // Hunks left out travel in the answer's _meta, where agents that do not know them look past it.
+      const { rejectHunks, ...outcome } = answer as PermissionOutcome & { rejectHunks?: number[] };
+      this.send({ jsonrpc: "2.0", id, result: { outcome, ...(rejectHunks?.length ? { _meta: { localcode: { rejectHunks } } } : {}) } });
     } catch (e: any) {
       const error: RpcError = typeof e?.code === "number" && typeof e?.message === "string"
         ? { code: e.code, message: e.message, ...(e.data !== undefined ? { data: e.data } : {}) }

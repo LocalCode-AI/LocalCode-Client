@@ -1,9 +1,10 @@
 import type { JSX } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { PermissionOption } from "../acp/types";
 import { activeId, answerPermission, chats, chatState } from "../state/app";
 import type { Item } from "../state/chat";
 import { Diff } from "./Diff";
+import { HunkDiff } from "./HunkDiff";
 import { Roll } from "./motion";
 
 type ToolItem = Extract<Item, { type: "tool" }>;
@@ -65,11 +66,29 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
   const options = kept.current;
   // Another agent's options mean what it says they mean ("Always Allow" is not per folder there).
   const ownWords = Boolean(id && chats.value.find((c) => c.id === id)?.agent);
-  const label = (o: PermissionOption) => (ownWords ? o.name : LABEL[o.kind] ?? o.name);
+  // LocalCode's "Always allow npm test" names its command, next to "Always allow in this folder".
+  const label = (o: PermissionOption) => (ownWords || o.optionId === "rule" ? o.name : LABEL[o.kind] ?? o.name);
   const shownAllow = options.find((o) => o.kind === "allow_once");
   const shownDeny = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind === "reject_always");
   const allow = live.length ? shownAllow : undefined;
   const deny = live.length ? shownDeny : undefined;
+
+  // A change in several hunks: the hunks left out (by index). Allowing then writes only the others;
+  // with every hunk left out nothing can be allowed, only denied.
+  const hunks = item.hunks;
+  const [left, setLeft] = useState<number[]>([]);
+  useEffect(() => setLeft([]), [question?.toolCallId]);
+  const leftRef = useRef(left);
+  leftRef.current = left;
+  const partial = Boolean(hunks && left.length);
+  const noneTaken = Boolean(hunks && left.length === hunks.length);
+  const isAllow = (o: PermissionOption) => o.kind === "allow_once" || o.kind === "allow_always";
+  const answer = (o: PermissionOption) => {
+    const out = leftRef.current;
+    if (hunks && isAllow(o) && out.length === hunks.length) return;
+    answerPermission(o.optionId, hunks && isAllow(o) && out.length ? [...out].sort((a, b) => a - b) : undefined);
+  };
+  const toggle = (i: number) => setLeft((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
 
   // The caret goes to Allow, so Enter is that button's own press; a dangerous step's card takes it
   // instead, so only a click or a deliberate move to Allow answers (see mayTakeFocus for when).
@@ -101,11 +120,11 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
         // A focused card button presses itself; a dangerous step takes no Enter from the page.
         if (inCard || dangerous || !allow || !permissionKeyApplies(e)) return;
         e.preventDefault();
-        answerPermission(allow.optionId);
+        answer(allow);
       } else if (e.key === "Escape" && deny && !e.repeat && (inCard || permissionKeyApplies(e))) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        answerPermission(deny.optionId);
+        answer(deny);
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -132,19 +151,27 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
       <svg class="permission-edge" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx={EDGE_RADIUS} pathLength={1} /></svg>
       <p class="permission-title">{item.title}</p>
       {item.reason ? <p class="permission-reason">{item.reason}</p> : null}
-      {item.diff ? <div class="permission-diff"><Diff oldText={item.diff.oldText} newText={item.diff.newText} /></div> : null}
-      {!item.diff && item.output ? <pre class="tool-output">{item.output}</pre> : null}
+      {hunks ? (
+        <div class="permission-diff">
+          <HunkDiff hunks={hunks} taken={hunks.map((_, i) => !left.includes(i))} onToggle={toggle} locked={!live.length} />
+        </div>
+      ) : item.diff ? <div class="permission-diff"><Diff oldText={item.diff.oldText} newText={item.diff.newText} /></div> : null}
+      {!item.diff && !hunks && item.output ? <pre class="tool-output">{item.output}</pre> : null}
       <div class="permission-actions">
         {[...options].sort((a, b) => order(a) - order(b)).map((o) => (
           <button
             key={o.optionId} type="button" ref={o === shownAllow ? allowButton : undefined}
             class={o === shownAllow ? "button-primary" : "button-quiet"}
-            onClick={() => answerPermission(o.optionId)}
+            disabled={noneTaken && isAllow(o)}
+            onClick={() => answer(o)}
           >
-            {o === shownAllow ? <Roll>{String(label(o))}</Roll> : label(o)}
+            {o === shownAllow ? <Roll>{partial ? "Allow selected" : String(label(o))}</Roll> : label(o)}
             {o === shownAllow && !dangerous ? <kbd>Enter</kbd> : o === shownDeny ? <kbd>Esc</kbd> : null}
           </button>
         ))}
+        {hunks ? (
+          <span class="permission-count" aria-live="polite">{hunks.length - left.length} of {hunks.length} changes</span>
+        ) : null}
       </div>
     </div>
   );

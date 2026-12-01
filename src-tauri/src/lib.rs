@@ -1,5 +1,7 @@
 mod agent;
 mod display;
+mod notify;
+mod tour;
 mod update;
 
 use std::io::Write;
@@ -16,10 +18,18 @@ use tauri_plugin_window_state::StateFlags;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    // The update preview (LOCALCODE_DEMO_UPDATE) keeps the installed app's window place as it is.
+    let demo = update::demo();
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).build())
+        .plugin(tauri_plugin_notification::init());
+    let builder = match demo {
+        Some(_) => builder,
+        None => builder.plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).build()),
+    };
+    let app = builder
+        .manage(update::DemoMode(demo))
         .manage(agent::Agent::default())
         .manage(Closing::default())
         .manage(update::Updates::default())
@@ -33,6 +43,7 @@ pub fn run() {
             update::update_download,
             update::update_restart,
             update::update_discard,
+            update::update_demo_restart,
             display::display_get,
             display::display_set,
             app_restart
@@ -40,6 +51,7 @@ pub fn run() {
         .setup(|app| {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            notify::init(app.handle());
             // The window comes from tauri.conf.json ("create": false), built here
             // so its browser flags can depend on LOCALCODE_GPU.
             let mut config = app.config().app.windows.first().cloned().ok_or("tauri.conf.json has no window")?;
@@ -51,6 +63,13 @@ pub fn run() {
             app.manage(display::Running(mode));
             if let Some(args) = display::browser_args(mode) {
                 window = window.additional_browser_args(&args);
+            }
+            if let Some(demo) = app.state::<update::DemoMode>().0 {
+                window = window.initialization_script(update::demo_script(demo)).data_directory(update::demo_data_dir(demo));
+            }
+            // The tour preview (LOCALCODE_DEMO_TOUR) shows the first-start tour whatever is stored.
+            if tour::demo() {
+                window = window.initialization_script(tour::DEMO_SCRIPT);
             }
             window.build()?;
             // A missing agent is not fatal: the UI reads the error via agent_status.
@@ -96,6 +115,8 @@ pub(crate) enum Then {
     Update,
     /// Start again (a setting that only applies at start changed).
     Restart,
+    /// The update preview: a pretend install, then a real restart.
+    DemoUpdate,
 }
 
 /// The window goes at once; the agent gets session/cancel for running turns (from the webview),
@@ -111,8 +132,12 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, then: Then) {
         }
         *slot = Some(ready);
     }
-    for window in app.webview_windows().values() {
-        let _ = window.hide();
+    // An update keeps the window on its farewell until the process hands over to the installer
+    // (or restarts), so the screen is never empty in between.
+    if !matches!(then, Then::Update | Then::DemoUpdate) {
+        for window in app.webview_windows().values() {
+            let _ = window.hide();
+        }
     }
     let _ = app.emit("app://closing", ());
     thread::spawn(move || {
@@ -127,6 +152,10 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, then: Then) {
                 Ok(()) => app.request_restart(),
                 Err(reason) => reopen(&app, reason),
             },
+            Then::DemoUpdate => {
+                update::demo_apply();
+                app.request_restart();
+            }
         }
     });
 }

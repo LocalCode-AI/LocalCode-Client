@@ -1,0 +1,117 @@
+/* The first-start tour (Tour.tsx): the app dims, a light rests on one part of it, a card of ink
+   beside it. Over the palette (60), under the status note (70), the intro (100) and the window's
+   buttons (110), so the window can always be closed. */
+
+.tour { position: fixed; inset: 0; z-index: 65; animation: fade-in var(--dur-3) var(--ease-out) backwards; }
+.tour.is-leaving { animation: tour-out var(--dur-out-3) var(--ease-in) forwards; pointer-events: none; }
+.tour-catch { position: absolute; inset: 0; }
+
+/* The dim: opaque pieces in a layer that holds the scrim's alpha, so where two pieces meet or
+   overlap the dim stays even. Every piece moves by transform alone (tourSteps.ts). */
+.tour-shade, .tour-ring { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.tour-piece { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tour-shade .tour-piece { width: 1px; height: 1px; background: var(--tour-shade); }
+/* The corners and bands fade from clear at the light's edge to the full dim: the soft edge. */
+.tour-shade :is(.tour-c-tl, .tour-c-tr, .tour-c-bl, .tour-c-br) {
+  width: calc(var(--tour-r) + var(--tour-f)); height: calc(var(--tour-r) + var(--tour-f));
+  --at: 100% 100%;
+  background: radial-gradient(circle at var(--at), transparent var(--tour-r), var(--tour-shade) calc(var(--tour-r) + var(--tour-f)));
+}
+.tour-shade .tour-c-tr { --at: 0 100%; }
+.tour-shade .tour-c-bl { --at: 100% 0; }
+.tour-shade .tour-c-br { --at: 0 0; }
+.tour-shade .tour-b-t { height: var(--tour-f); background: linear-gradient(to top, transparent, var(--tour-shade)); }
+.tour-shade .tour-b-b { height: var(--tour-f); background: linear-gradient(to bottom, transparent, var(--tour-shade)); }
+.tour-shade .tour-b-l { width: var(--tour-f); background: linear-gradient(to left, transparent, var(--tour-shade)); }
+.tour-shade .tour-b-r { width: var(--tour-f); background: linear-gradient(to right, transparent, var(--tour-shade)); }
+/* Closes the light where a step has no place: it stays under the card in the middle. */
+.tour-shade .tour-plug { opacity: 0; }
+
+/* The light's edge: a hairline of the foreground, a little brighter along the top like ink's own light. */
+.tour-ring { --tour-line: rgb(var(--fg-rgb) / .16); --tour-top: rgb(var(--fg-rgb) / .26); }
+.tour-ring .tour-piece { width: 1px; height: 1px; background: var(--tour-line); }
+.tour-ring .tour-r-t { background: var(--tour-top); }
+.tour-ring :is(.tour-r-tl, .tour-r-tr, .tour-r-bl, .tour-r-br) { width: var(--tour-r); height: var(--tour-r); background: none; border: 0 solid var(--tour-line); }
+.tour-ring .tour-r-tl { border-top: 1px solid var(--tour-top); border-left-width: 1px; border-top-left-radius: var(--tour-r); }
+.tour-ring .tour-r-tr { border-top: 1px solid var(--tour-top); border-right-width: 1px; border-top-right-radius: var(--tour-r); }
+.tour-ring .tour-r-bl { border-bottom-width: 1px; border-left-width: 1px; border-bottom-left-radius: var(--tour-r); }
+.tour-ring .tour-r-br { border-bottom-width: 1px; border-right-width: 1px; border-bottom-right-radius: var(--tour-r); }
+
+/* The card: ink, beside the light. It rises in a little after the dim; between steps the old one
+   leaves quickly the way you go and the new one settles from the other side. */
+.tour-card {
+  position: fixed; left: 0; top: 0; width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px 14px 18px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+  animation: tour-card-in var(--dur-3) var(--spring) backwards;
+}
+/* The first card follows the dim by a beat; later ones come as soon as the old one has gone. */
+.tour-card.is-first { animation-delay: var(--dur-press); }
+.tour-card.is-out { animation: tour-card-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+.tour-card.is-welcome { width: min(380px, calc(100vw - 32px)); padding: 16px 20px 18px 22px; }
+
+.tour-head { display: flex; align-items: center; justify-content: space-between; height: 16px; margin-bottom: 10px; }
+/* The steps as a thread: knots behind you filled, ahead hollow, the blue one where you are. */
+.tour-knots { position: relative; height: 7px; }
+.tour-knots::before { content: ""; position: absolute; left: 3px; right: 3px; top: 3px; height: 1px; background: var(--text-ghost); }
+.tour-knot { position: absolute; left: 0; top: 0; width: 7px; height: 7px; background: var(--ink); border: 1px solid var(--text-faint); }
+.tour-knot.is-done { background: var(--text-faint); }
+.tour-knot-here { position: absolute; left: 0; top: 0; width: 7px; height: 7px; background: var(--blue); }
+.tour-count { color: var(--text-dim); }
+
+.tour-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text-bright); }
+/* The welcome is a moment: the display serif, word by word, one word italic in the muted tone. */
+.is-welcome .tour-title {
+  margin-top: 6px; font-family: var(--font-display); font-weight: 400;
+  font-size: 34px; line-height: 1.05; letter-spacing: -.02em;
+}
+.is-welcome .tour-title em { font-style: italic; color: var(--text-muted); padding-right: .04em; }
+.tour-title .tw {
+  display: inline-block; white-space: pre; --reveal-rise: var(--rise-3);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-press) + var(--i, 0) * var(--stagger-2));
+}
+.tour-title .tw:nth-child(2) { --i: 1; }
+.tour-title .tw:nth-child(3) { --i: 2; }
+.tour-body { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.is-welcome .tour-body { margin-top: 12px; font-size: 14px; }
+
+/* Keys worth knowing here, as small caps of the key itself and a word for what it does. */
+.tour-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; }
+.tour-keys > div { display: flex; align-items: center; gap: 7px; }
+.tour-keys dt, .tour-keys dd { margin: 0; }
+.tour-keys kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); line-height: 1;
+}
+.tour-keys dd { font-size: 12.5px; color: var(--text-dim); }
+
+/* A permission card as a picture: framed in brass like the real one, its light drawn round once. */
+.tour-sample { position: relative; margin-top: 12px; padding: 10px 12px 12px; background: var(--bg); border-radius: var(--radius-inline); }
+.tour-sample::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--brass) 70%, transparent);
+}
+.tour-sample .permission-edge { inset: 0; width: 100%; height: 100%; }
+.tour-sample-title { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--text-bright); }
+.tour-sample-reason { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.tour-sample-actions { display: flex; gap: 6px; margin-top: 10px; }
+.tour-sample-button {
+  display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 6px; font-size: 12px; line-height: 1; color: var(--text);
+}
+.tour-sample-button kbd { font-size: 11px; color: var(--text-dim); }
+.tour-sample-button.is-allow { border-color: var(--blue); background: var(--blue); color: var(--bg); font-weight: 600; }
+.tour-sample-button.is-allow kbd { color: var(--on-blue-hint); font-weight: 600; }
+
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.is-welcome .tour-actions { margin-top: 20px; }
+.tour-spacer { flex: 1; }
+/* Skip is the quiet way out, not a link: grey until you point at it. */
+.tour-actions .tour-skip { margin-left: -4px; color: var(--text-dim); }
+.tour-actions .tour-skip:hover { color: var(--text-bright); }
+
+@keyframes tour-card-in { from { opacity: 0; transform: translateY(calc(var(--tour-way, 1) * var(--rise-3) * 2 / 3)) scale(.98); } }
+@keyframes tour-card-out { to { opacity: 0; transform: translateY(calc(var(--tour-way, 1) * var(--rise-3) / -3)); } }
+@keyframes tour-out { to { opacity: 0; } }

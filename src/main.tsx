@@ -9,8 +9,12 @@ import "./styles/composer.css";
 import "./styles/settings.css";
 import "./styles/skills.css";
 import "./styles/agents.css";
+import "./styles/branch.css";
+import "./styles/update.css";
+import "./styles/tour.css";
 import { App } from "./App";
 import { start } from "./state/app";
+import { detectUpdated, justUpdated } from "./state/update";
 import { playIntro } from "./ui/Intro";
 import { applyMotionPref, markPlatform } from "./ui/motion";
 import { applyTheme } from "./state/theme";
@@ -22,6 +26,10 @@ applyMotionPref();
 markPlatform();
 markChrome();
 render(<App />, document.getElementById("app")!);
-// Same task as the first render, so the intro is there before the first paint.
-playIntro();
+// Whether this is the first start of a new version ("Updated to", then "What's new"): set in the same
+// task as the intro, so "What's new" waits for it.
+detectUpdated();
+// Same task as the first render, so the intro is there before the first paint. The first start of a
+// new version says so under the name.
+playIntro({ updatedTo: justUpdated.value?.version });
 void start();

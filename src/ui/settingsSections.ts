@@ -14,7 +14,7 @@ const SECTION_LOOK: Record<string, { icon: IconName; description: string }> = {
   Agent: { icon: "thread", description: "What the agent may do on its own, and what it reads." },
   Interface: { icon: "window", description: "How LocalCode looks and moves." },
   Integrations: { icon: "plug", description: "Other apps LocalCode talks to." },
-  [DESKTOP]: { icon: "monitor", description: "This app: its version and updates." },
+  [DESKTOP]: { icon: "monitor", description: "This app: notifications, its version and updates." },
 };
 const OTHER_LOOK = { icon: "gear" as IconName, description: "More settings from the agent." };
 
@@ -23,12 +23,15 @@ const SUB_GROUPS: Array<[string, string[]]> = [
   ["Server", ["provider", "url"]],
   ["Model", ["model", "toolMode"]],
   ["Answers", ["temperature", "maxTokens"]],
-  ["Permissions", ["dangerous", "trusted"]],
+  ["Permissions", ["dangerous", "trusted", "permissions"]],
+  ["Context", ["autoCompact"]],
   ["Project", ["rules", "lspAutoInstall"]],
   ["Other agents", ["hub"]],
   ["Motion", ["animations"]],
   ["Updates", ["updateCheck"]],
   ["Discord", ["discord"]],
+  ["Hooks", ["hooks"]],
+  ["MCP servers", ["mcp"]],
 ];
 const SUB_OF = new Map(SUB_GROUPS.flatMap(([name, ids]) => ids.map((id) => [id, name] as const)));
 const SUB_ORDER = new Map(SUB_GROUPS.map(([name], i) => [name, i]));

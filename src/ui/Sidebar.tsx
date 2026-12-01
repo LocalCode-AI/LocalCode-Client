@@ -122,13 +122,13 @@ export function Sidebar(): JSX.Element {
       </div>
 
       {/* Two rooms, one above the other: quick chats, and the project chats below them. */}
-      <div class="area-switch">
+      <div class="area-switch" data-tour="areas">
         <span id="area-label" class="sr-only">Area</span>
         <Segments choices={AREA_ORDER} cur={area.value} labelId="area-label" pick={(a) => switchArea(a as Area)} labelOf={areaLabel} mark={mark} />
       </div>
 
       <div class="side-actions">
-        <button type="button" class="side-action" title={`New chat (${keyLabel("N")})`} onClick={() => void startNewChat()}>
+        <button type="button" class="side-action" data-tour="new-chat" title={`New chat (${keyLabel("N")})`} onClick={() => void startNewChat()}>
           <Icon name="plus" /><span>New chat</span>
         </button>
         <label class="side-search">
@@ -176,7 +176,7 @@ export function Sidebar(): JSX.Element {
         </button>
         <button
           type="button" class={`side-action${page.value === "settings" ? " is-active" : ""}`}
-          title={`Settings (${keyLabel(",")})`} onClick={() => (page.value = "settings")}
+          title={`Settings (${keyLabel(",")})`} data-tour="settings" onClick={() => (page.value = "settings")}
         >
           <Icon name="gear" /><span>Settings</span>
         </button>

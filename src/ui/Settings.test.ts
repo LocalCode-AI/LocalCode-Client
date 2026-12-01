@@ -13,11 +13,12 @@ describe("settings helpers", () => {
   it("names the servers and capitalizes other choices", () => {
     expect(choiceLabel("lmstudio")).toBe("LM Studio");
     expect(choiceLabel("ollama")).toBe("Ollama");
+    expect(choiceLabel("openai-compatible")).toBe("OpenAI compatible");
     expect(choiceLabel("auto")).toBe("Auto");
   });
 
   it("drops terminal-only settings", () => {
-    expect(shownSettings([s("animations"), s("mouse")]).map((x) => x.id)).toEqual(["animations"]);
+    expect(shownSettings([s("animations"), s("mouse"), s("bell")]).map((x) => x.id)).toEqual(["animations"]);
   });
 
   it("drops the terminal's Enter hints from actions", () => {

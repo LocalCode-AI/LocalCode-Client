@@ -1,6 +1,7 @@
 [package]
 name = "localcode-desktop"
-version = "0.2.0"
+version = "0.3.0"
+license = "MIT"
 edition = "2021"
 
 [lib]
@@ -16,6 +17,9 @@ tauri = { version = "~2.12", features = [] }
 tauri-plugin-dialog = "~2.8"
 tauri-plugin-opener = "~2.7"
 tauri-plugin-window-state = "2"
+# System notifications while the window is in the background (src/notify.rs, src/state/notify.ts);
+# same minor as @tauri-apps/plugin-notification.
+tauri-plugin-notification = "~2.8"
 # Checks, downloads and verifies updates from the GitHub release (tauri.conf.json > plugins.updater).
 tauri-plugin-updater = "~2.14"
 # The updater's own HTTP client (same minor as tauri-plugin-updater 2.14 uses), only to set its

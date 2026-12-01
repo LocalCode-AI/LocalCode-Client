@@ -1,0 +1,128 @@
+/* The app's update as a moment of its own (UpdateDialog.tsx, WhatsNew.tsx, Farewell.tsx): the
+   announcement, the download on a thread, the farewell and "What's new" after the restart. */
+
+/* ── The layer: a dialog over the app, above Settings ───────────────────── */
+
+.update-layer { position: fixed; inset: 0; z-index: 58; display: grid; place-items: center; padding: 24px; }
+/* Plain, as under Settings: a blur would have the GPU redraw the whole window behind it. */
+.update-scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade-in var(--dur-3) var(--ease-out) backwards; }
+.update-card {
+  position: relative; display: flex; flex-direction: column;
+  width: min(540px, 100%); max-height: min(720px, calc(100vh - 48px));
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow); overflow: hidden; outline: none;
+  animation: update-in var(--dur-3) var(--spring) backwards;
+}
+/* It goes the way Settings does: the layer fades while the card sinks back. */
+.update-layer.is-leaving { animation: update-fade-out var(--dur-2) var(--ease-in) forwards; pointer-events: none; }
+.update-layer.is-leaving .update-card { animation: update-out var(--dur-2) var(--ease-in) forwards; }
+.update-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
+
+/* Long notes scroll; their last lines fade into the card's edge instead of being cut (a mask
+   only reads alpha, so black here is no colour). The fade lies in the padding, so notes that fit
+   are never dimmed. */
+.update-body {
+  flex: 1 1 auto; min-height: 0; overflow: auto; padding: 30px 36px 22px;
+  mask-image: linear-gradient(to bottom, black calc(100% - 22px), transparent);
+}
+/* The card's own entrance, part by part: the kicker, the title word by word, the line, the notes,
+   the buttons last; blur to sharp, as the empty state's greeting. */
+.update-card { --reveal-rise: var(--rise-2); --reveal-blur: var(--blur-in); }
+.update-in, .update-title > .uw {
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-2) + var(--dur-press));
+}
+.update-title > .uw { display: inline-block; white-space: pre; }
+
+/* A micro label with its knot: what this card is about. */
+.update-kicker { display: flex; align-items: center; gap: 10px; margin: 0; text-transform: uppercase; color: var(--text-dim); }
+.update-kicker-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--blue); }
+.update-kicker-check { flex-shrink: 0; margin: 0 -3px; color: var(--green); }
+.update-kicker-check path { stroke-dasharray: 1; animation: check-draw var(--dur-2) var(--ease-out) backwards; animation-delay: calc(3 * var(--stagger-2)); }
+
+/* The title in the display serif, one word italic and in the muted tone (never a brighter one). */
+.update-title {
+  margin: 18px 0 0; padding-right: 24px; font-family: var(--font-display); font-weight: 400;
+  font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--text-bright);
+}
+.update-title em { font-style: italic; color: var(--text-muted); padding-right: .04em; }
+.update-line { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--text-dim); }
+
+/* ── The notes, on a thread of their own ─────────────────────────────────── */
+
+.update-notes { margin-top: 26px; }
+.update-label { margin: 0 0 10px; font-weight: 400; text-transform: uppercase; }
+.update-notes .md { font-size: 14px; line-height: 21px; color: var(--text); }
+/* Group headings (New, Fixed) read as labels, not as headlines. */
+.update-notes .md h3 {
+  margin: 18px 0 8px; font-family: var(--font-code); font-size: 11px; font-weight: 400; line-height: 16px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim);
+}
+.update-notes .md > h3:first-child { margin-top: 0; }
+/* Each change a knot on a fine line, as the steps of a turn are: the line runs from one knot to the
+   next, so a group ends on its last knot. */
+.update-notes .md ul { margin: 0; padding: 0 0 0 20px; list-style: none; }
+.update-notes .md li { position: relative; margin: 0; padding: 3px 0; }
+.update-notes .md li::before { content: ""; position: absolute; left: -20px; top: 10px; width: 7px; height: 7px; background: var(--text-faint); }
+.update-notes .md li:not(:last-child)::after { content: ""; position: absolute; left: -17px; top: 17px; bottom: -10px; width: 1px; background: var(--text-ghost); }
+.update-more .md > h3:first-child { margin-top: 18px; }
+.update-all { margin: 6px 0 0 14px; }
+
+/* ── The download: a thread with a knot for each step ────────────────────── */
+
+.update-progress { padding: 8px 42px 2px; }
+.update-thread { position: relative; height: 13px; }
+.update-track, .update-fill { position: absolute; left: 0; right: 0; top: 6px; height: 1px; }
+.update-track { background: var(--text-ghost); }
+/* The line grows with the bytes: one transform, so each report glides on from the last. */
+.update-fill {
+  background: var(--blue); transform-origin: 0 50%; transform: scaleX(var(--grown, 0));
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.update-node { position: absolute; top: 0; left: calc(var(--at) * 100%); width: 13px; height: 13px; margin-left: -6px; color: var(--green); }
+/* Hollow while ahead, blue and breathing while under way, a green check once done, red where it
+   stopped. The states lie on top of each other and cross-fade. */
+.update-box {
+  position: absolute; left: 3px; top: 3px; width: 7px; height: 7px;
+  background: var(--ink); border: 1px solid var(--text-faint);
+  transition: opacity var(--dur-2) var(--ease-in-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.update-check { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity var(--dur-2) var(--ease-in-out); }
+.update-check path { stroke-dasharray: 1; }
+.update-node.is-running .update-box { background: var(--blue); border-color: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.update-node.is-failed .update-box { background: var(--red); border-color: var(--red); }
+.update-node.is-done .update-box { opacity: 0; }
+.update-node.is-done .update-check { opacity: 1; background: var(--ink); }
+/* A step that gets done while you watch: its check draws itself, once. */
+.update-node.is-done.is-moved .update-check path { animation: check-draw var(--dur-2) var(--ease-out) backwards; }
+
+/* Each label centred under its knot. */
+.update-steps { position: relative; height: 16px; margin: 10px 0 0; padding: 0; list-style: none; text-transform: uppercase; }
+.update-steps > li { position: absolute; top: 0; left: calc(var(--at) * 100%); transform: translateX(-50%); white-space: nowrap; transition: color var(--dur-2) var(--ease-out); }
+.update-steps > .is-current { color: var(--text-bright); }
+.update-steps > .is-done { color: var(--text-muted); }
+.update-steps > .is-failed { color: var(--red); }
+.update-status {
+  margin: 14px 0 0; min-height: 20px; font-size: 13px; line-height: 20px; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; text-align: center;
+}
+.update-status.is-error { color: var(--red); }
+
+.update-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 14px 36px 26px; }
+
+/* ── The farewell: the intro, backwards ──────────────────────────────────── */
+
+.farewell { position: fixed; inset: 0; z-index: 105; overflow: hidden; background: var(--bg); }
+.farewell.is-leaving { animation: update-fade-out var(--dur-3) var(--ease-in) forwards; }
+.farewell-brand { position: fixed; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; }
+.farewell-letter { display: inline-block; }
+.farewell-sub {
+  position: fixed; left: 0; right: 0; margin: 0; text-align: center; white-space: nowrap;
+  font-family: var(--font-display); font-style: italic; font-size: 24px; line-height: 1.2; letter-spacing: -.01em; color: var(--text-muted);
+}
+/* The sidebar's brand has lifted off into the farewell. */
+.farewell-lift .sidebar .brand { opacity: 0; }
+
+@keyframes update-in { from { opacity: 0; transform: translateY(var(--rise-3)) scale(.97); } }
+@keyframes update-out { to { transform: translateY(var(--rise-3)) scale(.97); } }
+@keyframes update-fade-out { to { opacity: 0; } }

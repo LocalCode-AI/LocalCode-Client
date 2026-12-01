@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentKind, AvailableCommand, ChatKind } from "../acp/types";
 import { activeId, cancel, chatCommands, chats, completeFiles, page, send } from "../state/app";
 import type { ChatState } from "../state/chat";
-import { attachmentKey, attachmentName, attachments, addAttachments, draftOf, focusComposer, headerPicker, keepDraft } from "../state/ui";
+import { attachmentKey, attachmentName, attachments, addAttachments, composerFill, draftOf, focusComposer, headerPicker, keepDraft } from "../state/ui";
 import { exportChat, startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { pickFiles } from "./files";
 import { agentName } from "./Empty";
@@ -99,6 +99,16 @@ export function Composer({ cwd, kind = "code", agent, centred = false }: { cwd: 
     return () => keepDraft(id, textNow.current, attachments.value);
   }, [id]);
   useEffect(() => { if (focusComposer.value) area.current?.focus(); }, [focusComposer.value]);
+  // A message rewound back into this chat: it is the draft now, caret at its end, ready to edit.
+  useEffect(() => {
+    const fill = composerFill.value;
+    if (!fill || fill.chatId !== id) return;
+    composerFill.value = null;
+    setText(fill.text);
+    attachments.value = fill.files;
+    const el = area.current;
+    if (el) { el.focus(); el.setSelectionRange(fill.text.length, fill.text.length); }
+  }, [composerFill.value, id]);
   useEffect(() => () => clearTimeout(fileTimer.current), []);
 
   useLayoutEffect(() => {

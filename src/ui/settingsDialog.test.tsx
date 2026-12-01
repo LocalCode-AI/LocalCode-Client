@@ -22,6 +22,7 @@ const PAYLOAD = {
     s("hub", "Agent", "Talk to other agents"),
     s("animations", "Interface", "animations", { hint: "Fades, glows and smooth scrolling" }),
     s("mouse", "Interface", "mouse"),
+    s("bell", "Interface", "bell", { hint: "Ring the terminal bell" }),
   ],
 };
 
@@ -122,6 +123,30 @@ describe("the settings dialog", () => {
     await act(() => { tab("Desktop").click(); });
     expect($('[aria-label="About"] .set-row .set-label').textContent).toBe("LocalCode Desktop");
     expect($(".about-update")).not.toBeNull();
+  });
+
+  it("turns system notifications on and off under Desktop, kept in the app, not the agent", async () => {
+    const notify = await import("../state/notify");
+    notify.setNotifications(true);
+    await open();
+    await act(() => { tab("Desktop").click(); });
+    expect(subNames()).toContain("Notifications");
+    const sw = $('[data-setting="notifications"] [role="switch"]');
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    expect($('[data-setting="notifications"] .set-hint').textContent).toMatch(/never its messages/);
+    await act(() => { sw.click(); });
+    expect(notify.notificationsOn.value).toBe(false);
+    expect(localStorage.getItem("localcode.notifications")).toBe("off");
+    expect($('[data-setting="notifications"] [role="switch"]').getAttribute("aria-checked")).toBe("false");
+    expect(setSetting).not.toHaveBeenCalled();
+    notify.setNotifications(true);
+  });
+
+  it("finds the notifications switch in the search", async () => {
+    await open();
+    await typeSearch("notifications");
+    expect($('[data-setting="notifications"]')).not.toBeNull();
+    expect($(".settings-pane-desc").textContent).toBe("Matches from every section.");
   });
 
   it("searches every section and groups the matches under their section names", async () => {

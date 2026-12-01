@@ -4,10 +4,9 @@ import {
   agentLog, agentStatus, booted, chats, dismissVersionNotice, globalError, markVersionNoticeShown, page, restartAgent,
   serverDown, settings, versionNotice,
 } from "../state/app";
-import { appUpdate, later, noteLines, progressText, restartNow, startUpdate, updateStaged, type AppUpdate } from "../state/update";
+import { appUpdate, later, noteLines, openUpdateDialog, progressText, restartNow, startUpdate, updateStaged, type AppUpdate } from "../state/update";
 import { Icon } from "./Icon";
 import { introPlaying } from "./Intro";
-import { Collapse } from "./motion";
 
 type BannerId = "agent" | "server" | "error" | "update" | "version";
 
@@ -83,9 +82,8 @@ function VersionNotice({ text }: { text: string }): JSX.Element {
   );
 }
 
-/** The app's own update, from offer to restart (src/state/update.ts). */
+/** The app's own update, from offer to restart (src/state/update.ts): the quiet line; the dialog has the rest. */
 function UpdateBanner({ update }: { update: AppUpdate }): JSX.Element {
-  const [open, setOpen] = useState(false);
   const notes = noteLines(update.notes);
   const { phase } = update;
   const v = `v${update.version}`;
@@ -95,7 +93,7 @@ function UpdateBanner({ update }: { update: AppUpdate }): JSX.Element {
   switch (phase.kind) {
     case "available":
       text = <>LocalCode <span class="sweep">{v}</span> is available.</>;
-      actions = <>{button("Update", () => void startUpdate())}{button("Later", later)}</>;
+      actions = <>{button("Update", () => { openUpdateDialog(); void startUpdate(); })}{button("Later", later)}</>;
       break;
     case "downloading": {
       const done = progressText(phase.downloaded, phase.total);
@@ -114,38 +112,24 @@ function UpdateBanner({ update }: { update: AppUpdate }): JSX.Element {
       break;
     case "failed":
       text = phase.message;
-      actions = <>{button("Try again", () => void startUpdate())}{button("Later", later)}</>;
+      actions = <>{button("Try again", () => { openUpdateDialog(); void startUpdate(); })}{button("Later", later)}</>;
       break;
   }
   const share = phase.kind === "downloading" && phase.total ? Math.min(1, phase.downloaded / phase.total) : null;
-  const below = (
-    <>
-      {phase.kind === "downloading" ? (
-        <div
-          class="banner-progress" role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={share === null ? undefined : Math.floor(share * 100)}
-        >
-          <span class="banner-progress-fill" style={{ transform: `scaleX(${share ?? 0})` }} />
-        </div>
-      ) : null}
-      {notes.length ? (
-        <Collapse open={open} id="update-notes">
-          <ul class="banner-notes" aria-label={`What's new in ${v}`}>
-            {notes.map((n, i) => <li key={i}>{n}</li>)}
-          </ul>
-        </Collapse>
-      ) : null}
-    </>
-  );
+  const below = phase.kind === "downloading" ? (
+    <div
+      class="banner-progress" role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={share === null ? undefined : Math.floor(share * 100)}
+    >
+      <span class="banner-progress-fill" style={{ transform: `scaleX(${share ?? 0})` }} />
+    </div>
+  ) : null;
   return (
     <Banner id="update" tone={phase.kind === "failed" ? "error" : "info"} below={below}>
       <span class="banner-text">{text}</span>
       {notes.length && phase.kind !== "restarting" ? (
-        <button
-          type="button" class={`text-button banner-toggle${open ? " is-open" : ""}`} aria-expanded={open} aria-controls="update-notes"
-          onClick={() => setOpen(!open)}
-        >
-          <Icon name="chevron-right" size={14} />What's new
+        <button type="button" class="text-button banner-toggle" aria-haspopup="dialog" onClick={openUpdateDialog}>
+          What's new<Icon name="chevron-right" size={14} />
         </button>
       ) : null}
       {actions}

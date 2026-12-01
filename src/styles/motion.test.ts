@@ -154,8 +154,9 @@ describe("motion system", () => {
 
   it("animates only transform and opacity, plus the few exceptions the brief names, each in its one place", () => {
     const animated = /^(transform|opacity|grid-template-rows)$/;
-    // The blur reveal, the light sweep and the permission card's drawn edge are the only keyframes allowed more.
-    const onlyIn: Record<string, string[]> = { filter: ["reveal", "intro-letter"], "background-position": ["sweep"], "stroke-dashoffset": ["edge-draw"] };
+    // The blur reveal, the light sweep and the two drawn strokes (the permission card's edge, a
+    // to-do's check, brief 5.14) are the only keyframes allowed more.
+    const onlyIn: Record<string, string[]> = { filter: ["reveal", "intro-letter"], "background-position": ["sweep"], "stroke-dashoffset": ["edge-draw", "check-draw"] };
     // Colours change on hover and on the knot.
     // translate is transform's own property (the send button's pull, apart from its press).
     const transitioned = /^(transform|translate|opacity|color|background-color|border-color|none)$/;
@@ -249,5 +250,32 @@ describe("contrast of small text", () => {
     expect(ratio(hex("--text-dim-raised"), hex("--panel"))).toBeGreaterThanOrEqual(4.5);
     // Placeholders in fields on --panel use the raised tone.
     expect(css("skills.css")).toMatch(/\.skill-text::placeholder, \.skill-input::placeholder \{ color: var\(--text-dim-raised\); \}/);
+  });
+
+  // Each theme block overrides the dark tokens it changes; the rest fall through from :root.
+  const block = (selector: string) => {
+    const at = tokens.indexOf(`${selector} {`);
+    return at < 0 ? "" : tokens.slice(at, tokens.indexOf("}", at));
+  };
+  const themeHex = (theme: "dark" | "light" | "winter", name: string): string => {
+    const own = theme === "dark" ? null : block(`:root[data-theme="${theme}"]`).match(new RegExp(`${name}: *(#[0-9A-Fa-f]{6})`));
+    return own ? own[1] : hex(name);
+  };
+
+  it.each(["dark", "light", "winter"] as const)("keeps text, accents and the blue button readable (AA) in the %s theme", (theme) => {
+    const t = (name: string) => themeHex(theme, name);
+    const pairs: Array<[string, string]> = [
+      ["--text", "--bg"], ["--text-muted", "--bg"], ["--text-muted", "--panel"], ["--text-muted", "--ink"],
+      ["--text-dim", "--bg"], ["--text-dim", "--ink"], ["--text-dim-raised", "--panel"],
+      // Accents carry meaning as text: links, code, errors, states.
+      ...(["--blue", "--green", "--red", "--brass", "--code"] as const).flatMap((a) => [[a, "--bg"], [a, "--panel"], [a, "--ink"]] as Array<[string, string]>),
+      // The filled blue button: its label and its key hint.
+      ["--bg", "--blue"], ["--on-blue-hint", "--blue"],
+    ];
+    const low = pairs
+      .map(([fg, bg]) => ({ pair: `${fg} on ${bg}`, r: ratio(t(fg), t(bg)) }))
+      .filter((p) => p.r < 4.5)
+      .map((p) => `${p.pair}: ${p.r.toFixed(2)}`);
+    expect(low).toEqual([]);
   });
 });

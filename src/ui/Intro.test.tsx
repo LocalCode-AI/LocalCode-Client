@@ -104,3 +104,20 @@ describe("startup intro", () => {
     skipIntro();
   });
 });
+
+describe("the first start of a new version", () => {
+  it("says the version under the name instead of the usual line, while it shows", async () => {
+    const { playIntro, introShowing } = await import("./Intro");
+    playIntro({ updatedTo: "0.4.0" });
+    expect(introShowing.value).toBe(true);
+    // The line joins a frame after the name; its words are there from the start.
+    expect(document.querySelector(".intro-sub")!.textContent).toBe("Updated to 0.4.0");
+  });
+
+  it("keeps its usual line otherwise", async () => {
+    const { playIntro } = await import("./Intro");
+    playIntro();
+    // The newest intro on the page (an earlier test's may still be there).
+    expect([...document.querySelectorAll(".intro-sub")].at(-1)!.textContent).toBe("Your code, on your machine.");
+  });
+});

@@ -58,18 +58,25 @@ describe("the update banner", () => {
   const text = () => root.querySelector(".banner-update .banner-text")!.textContent;
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>(".banner-update button")].map((b) => b.textContent);
 
-  it("offers the version with Update and Later, and the notes under What's new", async () => {
-    document.body.classList.add("no-motion");
+  it("offers the version with Update and Later, and What's new opens the announcement", async () => {
     offer({ kind: "available" });
     await show();
     expect(text()).toBe("LocalCode v0.1.1 is available.");
     expect(buttons()).toEqual(["What's new", "Update", "Later"]);
-    expect(root.querySelector(".banner-notes")).toBeNull();
     const toggle = root.querySelector<HTMLButtonElement>(".banner-toggle")!;
+    expect(toggle.getAttribute("aria-haspopup")).toBe("dialog");
     await act(() => { toggle.click(); });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect([...root.querySelectorAll(".banner-notes li")].map((li) => li.textContent)).toEqual(["Faster chat switching", "Fix the export dialog"]);
-    document.body.classList.remove("no-motion");
+    expect(update.updateDialog.value).toBe(true);
+    update.updateDialog.value = false;
+  });
+
+  it("starts the update in the announcement, where the download shows on its thread", async () => {
+    offer({ kind: "available" });
+    await show();
+    const updateButton = [...root.querySelectorAll<HTMLButtonElement>(".banner-update button")].find((b) => b.textContent === "Update")!;
+    await act(() => { updateButton.click(); });
+    expect(update.updateDialog.value).toBe(true);
+    update.updateDialog.value = false;
   });
 
   it("has no What's new without notes", async () => {

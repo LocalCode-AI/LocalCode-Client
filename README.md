@@ -25,13 +25,17 @@
 
 ## What it is
 
-LocalCode Desktop is a window for [LocalCode](https://github.com/LocalCode-AI/LocalCode), the open source coding agent that runs against a local model in Ollama or LM Studio. It is the same agent as the CLI, not a second one: it reads and edits the code in a project folder, runs commands and tests, and asks before it changes anything. Tools, modes, permissions, skills and settings all come from LocalCode itself, and the app reads the same settings and skills as the CLI. The installer brings the agent and its own Node, so the only other thing you need is a model server.
+LocalCode Desktop is a window for [LocalCode](https://github.com/LocalCode-AI/LocalCode), the open source coding agent that runs against a local model in Ollama, LM Studio or any OpenAI compatible server (llama.cpp, vLLM, Jan, LocalAI). It is the same agent as the CLI, not a second one: it reads and edits the code in a project folder, runs commands and tests, and asks before it changes anything. Tools, modes, permissions, skills and settings all come from LocalCode itself, and the app reads the same settings and skills as the CLI. The installer brings the agent and its own Node, so the only other thing you need is a model server.
 
 ## Features
 
 ### A thread you can follow
 
-Every turn hangs off one thread. The model's thinking, each read, search, edit and command, and the answer appear as they happen, each step with its result. An edit arrives as a diff in a permission card: **Allow** (Enter), **Always allow in this folder**, or **Deny** (Esc). Commands the agent counts as dangerous always ask first, unless you change that in Settings.
+Every turn hangs off one thread. The model's thinking, each read, search, edit and command, and the answer appear as they happen, each step with its result. An edit arrives as a diff in a permission card: **Allow** (Enter), **Always allow in this folder**, or **Deny** (Esc). A command or a tool such as `run_tests` also offers **Always allow** just for itself ("Always allow npm test"), which adds a permission rule instead of trusting the whole folder. Commands the agent counts as dangerous always ask first, unless one of your rules names the command exactly. When an edit has several parts, each part has a small knot at the edge of the diff: click it to leave that part out (it dims and is struck through), click again to take it back. The card counts them ("2 of 3 changes") and **Allow selected** (Enter) writes only the parts you kept; the agent hears which ones you left out.
+
+On a longer task the agent keeps a to-do list, and it sits on the thread as a quiet card: a knot per step, hollow while open, blue while it runs, a green check once it is done. The card ticks off in place instead of appearing again. Chats with Claude Code and Codex show their plans the same way.
+
+Went the wrong way? Hover one of your messages and click **Rewind to here**. It asks how far to go back: **Chat and files**, **Chat only** or **Files only**, and says how many files go back. If you changed one of them yourself since the agent did, it names the file first. The turns from that message on glide away and the message lands in the box again, ready to edit and send. Files go back to how they were before that message, also after a restart. Chats with Claude Code or Codex have no rewind: their history lives in that agent, and LocalCode cannot take messages out of it.
 
 <p align="center">
   <img src=".github/readme/thread.gif" width="760" alt="A chat running live in the Winter theme: the question appears, the agent thinks, reads src/config.ts and searches for loadConfig. A permission card opens with a diff that adds default values for port and host, the change is allowed, the tests run, and the answer streams in with a code block." />
@@ -45,13 +49,17 @@ The sidebar groups chats by project folder, and a search field filters them. Hov
   <img src=".github/readme/chat-switch.gif" width="760" alt="Switching between two chats in the api-server folder, in the Winter theme. Fix the crash slides out as Rate limit the login route comes in, and switching back reverses the direction." />
 </p>
 
+### A branch of its own
+
+In a git repository, a new project chat offers **Separate branch**. With it on, the first message starts a new branch `localcode/<name>` in a folder of its own (a git worktree in `~/.localcode/worktrees`, outside your repository), and the agent works there. Your folder stays as it is. The branch shows in the chat's header; its menu reviews the changes file by file, merges them into the branch they came from (it asks first and merges nothing when the two conflict), keeps the branch and removes its folder, or discards both. Nothing is merged, pushed or deleted on its own.
+
 ### The message box
 
 Type `@` to mention a file from the project, `/` for commands and skills, or attach files with the clip. The chat header holds the mode (Build, Plan or Debug) and the model, and the box shows how much of the model's context the chat already uses.
 
 ### Skills and settings
 
-The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings opens as a dialog over the chat, with a section for each part (Model and server, Agent, Interface, Integrations, Desktop), small groups inside each section and a search across all of them. It has everything the agent can be configured with: the model server and its address, the model, temperature, answer length, how tools are called, dangerous commands, trusted folders, animations and the update check. Settings > Desktop shows the app's version and the agent's, and checks for updates.
+The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings opens as a dialog over the chat, with a section for each part (Model and server, Agent, Interface, Integrations, Desktop), small groups inside each section and a search across all of them. It has everything the agent can be configured with: the model server (LM Studio, Ollama or OpenAI compatible) and its address, the model, temperature, answer length, how tools are called, trusted folders, permission rules, animations and the update check. Settings > Agent > Permissions > Rules lists your permission rules (deny, ask, allow; for example `shell(npm test)`, `edit(src/**)` or `git`), removes one with its button and adds one with the field below the list. Settings > Desktop shows the app's version and the agent's, checks for updates and has the switch for notifications. Settings > Integrations > Hooks lists the hooks the agent runs (your own and the open project's, with a note when the folder is not trusted), and Open file opens your config file to change them. Settings > Integrations > MCP servers lists the MCP servers the agent uses (yours and the open project's) with their state: a green knot when connected, blue and breathing while it starts, red with the reason when it failed. Each shows what it runs, how many tools it has and a switch to turn it on or off; switching on a project's server also allows it to start. Servers are added in the agent's config file or the project's `.mcp.json`. When the agent wants to use one of their tools, the permission card shows the server, the tool and its arguments, with "Always allow this tool".
 
 <table>
   <tr>
@@ -75,6 +83,10 @@ Settings > Interface > Appearance has three themes: **Dark**, the original; **Li
   <img src=".github/readme/winter.gif" width="760" alt="Winter theme: the pointer sweeps through the falling snow and the flakes make room for it, a click whirls some up, typing Merry Christmas shakes snow off the message box and sending blows the rest away while Claude Code answers." />
 </p>
 
+### Notifications
+
+When LocalCode is in the background and a chat is done, or a chat waits for your answer to a permission question, your system shows a notification such as "Done in Fix the login bug". Events close together come as one notification. A click brings the window forward and opens that chat. Notifications only name the chat (or the agent in a chat with Claude Code, Codex and the others), never what was said. The system asks once whether LocalCode may show them, and Settings > Desktop > Notifications turns them off. On Windows a click works while the notification is on screen, not from the notification center.
+
 ### A short intro
 
 At launch the L of the logo draws itself, the name comes in, and both settle onto the sidebar while the app appears underneath. It never blocks: the app is ready from the first frame. Animations follow the system's reduced motion setting and can be turned off in Settings.
@@ -82,6 +94,10 @@ At launch the L of the logo draws itself, the name comes in, and both settle ont
 <p align="center">
   <img src=".github/readme/intro.gif" width="640" alt="The launch animation in the Winter theme: a vertical line draws the L, the name LocalCode and the line Your code, on your machine fade in, then the logo moves onto the sidebar as the app fades in under the falling snow." />
 </p>
+
+### A tour on the first start
+
+The first time LocalCode opens, a short tour walks through the window in seven steps: the three areas, New chat and project folders, the message box (`/` for commands, `@` for files), the permission card, other agents and Settings. The app dims, a soft light rests on each part, and a small card beside it explains it; the light glides from part to part. Arrow keys and Enter step through, Escape skips. It comes once and never after an update; "Show the tour" in the command palette (Ctrl+K) or Settings > Desktop > Tour brings it back. To look at it without a fresh install, start a build with `LOCALCODE_DEMO_TOUR=1`: it then shows on every start and never marks itself as seen.
 
 ### Agents that talk to each other
 
@@ -93,7 +109,7 @@ The agents talk to each other. Each one LocalCode starts gets tools to list the 
   <img src=".github/readme/agents.gif" width="760" alt="Claude Code gets the task to make the health route report degraded and to ask Codex for a review. It reads and edits the file, calls agent_send codex, gets the review back, adds the log line Codex asked for and answers. Then the Codex chat opens: the message from claude is there, with Codex reading the file and writing its review. Winter theme." />
 </p>
 
-Under each agent, "found on this computer" lists every Claude Code and Codex session still on your disk, from the terminal, the Claude desktop app or an editor, with the ones still open marked green. The sidebar search finds them too. A click opens one here with its whole history, and your next message continues it.
+Under each agent, "found on this computer" lists every Claude Code, Codex, Gemini CLI and opencode session still on your disk, from the terminal, the Claude desktop app or an editor, with the ones still open marked green. The sidebar search finds them too. A click opens one here with its whole history, and your next message continues it. A session still open in a terminal keeps coming in: the header says "Following the terminal session" with a green knot, and each new step shows up as it happens there. Once you write in the app, the chat is yours and goes on through the agent. A chat that another agent starts is named after its first message.
 
 <p align="center">
   <img src=".github/readme/sessions.gif" width="760" alt="The Agents area lists sessions found on this computer under Claude Code and Codex, marked cli or app and with their age. A click on Speed up the checkout page opens it with its prompt, steps and answer; then a search for flaky finds Fix the flaky login test, which opens the same way. Winter theme." />
@@ -107,13 +123,15 @@ Installers for Windows, macOS and Linux are on the [Releases](https://github.com
 
 | System | File |
 | --- | --- |
-| Windows 10 or later | `LocalCode_<version>_x64-setup.exe` (installs for the current user) or `LocalCode_<version>_x64_en-US.msi` (for managed installs) |
-| macOS 13.5 or later | `LocalCode_<version>_universal.dmg`, one app for Apple Silicon and Intel |
+| Windows 10 or later | `LocalCode-Desktop-Setup-<version>.exe`, LocalCode Setup (see below). Also there: `LocalCode_<version>_x64-setup.exe`, the plain setup it carries, and `LocalCode_<version>_x64_en-US.msi` for managed installs |
+| macOS 13.5 or later | `LocalCode_<version>_universal.dmg`, one app for Apple Silicon and Intel. Its window shows where to drag it |
 | Ubuntu 22.04, Debian 12 or newer | `LocalCode_<version>_amd64.AppImage` (runs without installing) or `LocalCode_<version>_amd64.deb` |
 
 `SHA256SUMS.txt` in each release lists the checksum of every file.
 
-**You need a model server.** Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and load a model. LocalCode starts with Ollama on `localhost:11434`; pick LM Studio, another address or another model in Settings.
+**LocalCode Setup** is the Windows installer in the app's own look: the intro plays, a welcome says what it will do ("Install", or "Update to 0.3.0" when an older version is there), Options holds the folder, a desktop shortcut and "Start LocalCode when done", and the install runs on a thread with a knot for each step (Prepare, Copy, Shortcuts, Done) that turns into a check. It carries the plain NSIS setup of the same version, checks its SHA256 before it runs it, and runs it silently for your account, so there is no admin prompt and the uninstaller, the Start menu entry and the app's own updates work as with that setup. The folder is the one the plain setup uses, `%LOCALAPPDATA%\LocalCode`, or wherever LocalCode is installed already. If LocalCode is open, the setup asks before it closes it, the way its close button would. To see it without installing anything, start it with `--demo` (or `--demo=update` for an update over an open older version): the whole flow plays, and nothing is installed, closed or written apart from the webview's working folder in the temp folder.
+
+**You need a model server.** Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and load a model, or run any server with an OpenAI compatible API (llama.cpp's `llama-server`, vLLM, Jan, LocalAI). LocalCode starts with Ollama on `localhost:11434`; pick LM Studio, OpenAI compatible (`localhost:8080/v1`), another address or another model in Settings. If your OpenAI compatible server wants an API key, set `LOCALCODE_API_KEY` before you start the app, or `"apiKey"` under `"llm"` in `~/.localcode/config.json`.
 
 **First start.** The apps are not code signed yet:
 
@@ -126,10 +144,13 @@ The Linux builds are made on Ubuntu 22.04 and need glibc 2.35 and webkit2gtk 4.1
 
 LocalCode updates itself from the releases of this repository. At start, at most once every 6 hours and only while the update check is on in Settings, it looks at the newest release. Only real versions are offered, never the `main` prerelease. The agent comes with the app and is updated with it.
 
-- **A newer version** shows a quiet banner: "LocalCode v0.1.1 is available", with "What's new" (the release notes), "Update" and "Later". Later hides that version until a newer one comes out.
-- **Update** downloads it, with the progress in the banner, and checks its signature. The app only installs updates signed with the LocalCode release key, whose public half is built into it. The signature also names the version it was made for, so an older release cannot be passed off as a newer one. An update that fails the check is not installed ("The update could not be verified and was not installed."). A download that gets no data for a minute is cancelled, and the banner offers "Try again".
-- **Restart now** stops running tasks the same way closing the window does, then starts the new version. On Windows the installer runs at that restart and only shows a progress window. Later on a downloaded Windows update hides it until the next start and lets go of the download, so Update downloads it again. On macOS and Linux the update is put in place before the restart, so the open window keeps working until then; installing the `.deb` asks for your password.
+- **A newer version** is announced once in a card of its own: "LocalCode 0.1.1 is ready", what you have now, and the release notes grouped under New, Fixed and Faster (the first few, with "Show all"). "Update now" starts it, "Later" closes the card. A quiet banner stays ("LocalCode v0.1.1 is available", with "What's new", "Update" and "Later"); its Later hides that version until a newer one comes out. "Check for updates" in Settings opens the card again.
+- **Update now** downloads it and checks its signature. The card shows the way on a thread with a knot for each step (Download, Verify, Ready): the line grows with the download, the megabytes count up, and each step gets its check. "Hide" closes the card while the banner keeps the progress. The app only installs updates signed with the LocalCode release key, whose public half is built into it. The signature also names the version it was made for, so an older release cannot be passed off as a newer one. An update that fails the check is not installed ("The update could not be verified and was not installed."). A download that gets no data for a minute is cancelled; the step where it stopped turns red and the card and the banner offer "Try again".
+- **Restart to update** stops running tasks the same way closing the window does. The app says goodbye with its intro played backwards (the name flies from the sidebar to the middle, the letters leave, the L stays with "Updating to 0.1.1"), then the new version starts. On Windows the installer runs at that restart without a window of its own (a per user install, no admin prompt) and starts LocalCode again by itself. Later on a downloaded Windows update hides it until the next start and lets go of the download, so Update downloads it again. On macOS and Linux the update is put in place before the restart, so the open window keeps working until then; installing the `.deb` asks for your password.
+- **After the update** the first start says so: the intro shows "Updated to 0.1.1" under the name, then a card "What's new" lists the changes once (Escape, a click beside it or Continue closes it). With animations off, the card comes without the intro.
 - **Settings > Desktop** says whether LocalCode is up to date and has "Check for updates", which also works with the automatic check off. An automatic check that cannot reach GitHub stays silent and tries again at the next start; "Check for updates" says what went wrong.
+
+**Preview.** To see the whole update without one, start a build with `LOCALCODE_DEMO_UPDATE=1` (or `fail` for a first download that stops half way). It pretends the next version with sample notes, a download of about four seconds, the farewell, a real restart and the "Updated" moment. Nothing is downloaded, installed or recorded: the preview keeps its own webview data in the temp folder and leaves the window place of the installed app alone. Without the variable it is never on.
 
 ## Privacy and resources
 
@@ -140,7 +161,7 @@ Your code only goes to your model server. The app and its agent connect to:
 - the download of a missing language server the first time one is needed, when "install language servers" is on;
 - web pages, when you ask the agent to look something up.
 
-There is no account and no API key. The fonts and icons are bundled, so the window itself makes no requests.
+There is no account, and no API key unless your own OpenAI compatible server asks for one. The fonts and icons are bundled, so the window itself makes no requests.
 
 On Windows 11 with the release build, 30 seconds after one chat turn, the app, its WebView2 processes and the agent together use about 150 MB of private memory: 146 to 152 MB over five runs before the current visual design, and 151 to 156 MB with it (measured with a debugging port attached, which adds a little). In the first of those measurements the working set, which also counts memory shared with other processes, was about 420 MB, and about 121 MB with the window minimized. [Memory in detail](#memory-in-detail) has the breakdown.
 
@@ -152,6 +173,19 @@ npm run tauri dev
 ```
 
 This needs Node, Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. `npm run build` type-checks and builds the frontend, and `npm test` runs the tests (Vitest).
+
+### LocalCode Setup
+
+The Windows setup lives in `installer/`: its window in `installer/src` (Preact, with the app's tokens, fonts and motion from `src/styles`) and a small Tauri program in `installer/src-tauri`.
+
+```
+npm run setup:build                                   # the preview only (--demo)
+LOCALCODE_SETUP_PAYLOAD=path/to/LocalCode_<version>_x64-setup.exe npm run setup:build
+installer/src-tauri/target/release/localcode-setup.exe --demo
+npm run setup:dev                                     # the window in a browser at localhost:1421, as the preview (?demo=update)
+```
+
+The build refuses a payload that is not the NSIS setup of the version in `package.json`. The release workflow builds it on Windows from the NSIS setup it has just made and uploads it as `LocalCode-Desktop-Setup-<version>.exe`. The macOS disk image's background comes from `node scripts/dmg-background.mjs` (`src-tauri/dmg/background.png` and `@2x`).
 
 ### In a normal browser
 
@@ -315,4 +349,6 @@ Code signing for macOS (Developer ID and notarization) and Windows is prepared a
 
 ## License
 
-The license for LocalCode Desktop has not been chosen yet. Until it is, no license is granted for this repository. The [LocalCode CLI](https://github.com/LocalCode-AI/LocalCode) it bundles is MIT licensed.
+LocalCode Desktop is released under the [MIT License](LICENSE), like the [LocalCode CLI](https://github.com/LocalCode-AI/LocalCode) it bundles.
+
+It also ships the Node.js runtime ([MIT License](https://github.com/nodejs/node/blob/main/LICENSE)) to run the agent, and the Instrument Serif font ([SIL Open Font License 1.1](src/assets/fonts/OFL.txt)).

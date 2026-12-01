@@ -5,6 +5,7 @@ import { agentKinds, send } from "../state/app";
 import { AGENT_NAMES, AGENT_ORDER } from "../state/group";
 import { startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { Icon } from "./Icon";
+import { BranchSwitch } from "./Branch";
 
 const EXAMPLES = [
   "Explain how this project is structured",
@@ -48,8 +49,11 @@ function Greeting(): JSX.Element {
   return <h2 class="greeting"><span class="gw">What</span> <span class="gw">can</span> <span class="gw">I</span> <em class="gw">help</em> <span class="gw">with?</span></h2>;
 }
 
-/** A new project chat: what it is for and three ways to start. With `agent`, a chat with that agent. */
-export function Empty({ folder, path, agent }: { folder: string; path: string; agent?: AgentKind }): JSX.Element {
+/**
+ * A new project chat: what it is for and three ways to start. With `agent`, a chat with that agent.
+ * A LocalCode chat (`id`) in a git repository also offers to work on a separate branch.
+ */
+export function Empty({ folder, path, agent, id }: { folder: string; path: string; agent?: AgentKind; id?: string }): JSX.Element {
   const who = agent ? agentName(agent) : "LocalCode";
   return (
     <div class="empty">
@@ -61,6 +65,7 @@ export function Empty({ folder, path, agent }: { folder: string; path: string; a
           <button key={e} type="button" class="example" onClick={() => void send(e)}>{e}</button>
         ))}
       </div>
+      {id && !agent ? <BranchSwitch id={id} /> : null}
     </div>
   );
 }

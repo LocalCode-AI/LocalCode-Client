@@ -34,19 +34,16 @@
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
-/* The app's update: the download as a line on the banner's thread, the notes under "What's new". */
+/* The app's update: the download as a line on the banner's thread; "What's new" opens the dialog
+   (update.css), its arrow nudging toward it on hover. */
 .banner-toggle { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); }
 .banner-toggle:hover { color: var(--text); }
-.banner-toggle .icon { transition: transform var(--dur-1) var(--spring); }
-.banner-toggle.is-open .icon { transform: rotate(90deg); }
+.banner-toggle .icon { transition: transform var(--dur-2) var(--spring-soft); }
+.banner-toggle:hover .icon { transform: translateX(2px); }
 .banner-progress { height: 1px; margin: 0 0 4px 17px; overflow: hidden; background: var(--text-ghost); }
 .banner-progress-fill {
   display: block; height: 100%; background: var(--blue);
   transform-origin: 0 50%; transition: transform var(--dur-1) var(--ease-out);
-}
-.banner-notes {
-  margin: 0 0 6px 17px; padding: 0; list-style: none; max-height: 140px; overflow: auto;
-  font-size: 13px; line-height: 20px; color: var(--text-muted);
 }
 
 /* ── Setting rows, and the pages built from them (Skills) ────────────────── */
@@ -307,3 +304,26 @@
   font-size: 13px; line-height: 20px; color: var(--text-bright);
   animation: rise-in var(--dur-2) var(--ease-out) backwards;
 }
+
+/* Hooks: the event and where a hook applies, in the small code type of the part names. */
+.hook-event { flex-shrink: 0; width: 112px; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); }
+.hook-meta { flex-shrink: 0; max-width: 34%; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-list li.is-off .set-path { color: var(--text-faint); }
+
+/* Permission rules: the kind in the small code type of the part names, then the rule, like the trusted
+   folders; the field to add one sits under the list. The kind stays grey: its word says it all. */
+.set-rules { grid-column: 1 / -1; }
+.set-rule-kind { flex-shrink: 0; width: 40px; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); }
+.set-rule-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.set-rule-add .set-input { flex: 1; min-width: 160px; width: auto; font-family: var(--font-code); font-size: 12.5px; }
+
+/* MCP servers: a knot for the state ("the knot of the thread"): green connected, blue breathing while
+   it starts, red with its reason on an error; then the name, what it runs, its tools and a switch. */
+.mcp-item { flex-wrap: wrap; }
+.mcp-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); }
+.mcp-knot.is-on { background: var(--green); }
+.mcp-knot.is-starting { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.mcp-knot.is-error { background: var(--red); }
+.mcp-name { flex-shrink: 0; max-width: 30%; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-meta { flex-shrink: 0; max-width: 30%; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-reason { flex-basis: 100%; padding: 0 0 6px 15px; font-size: 13px; line-height: 18px; color: var(--red); overflow-wrap: anywhere; }

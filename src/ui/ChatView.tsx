@@ -1,11 +1,11 @@
 import type { JSX } from "preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { AgentKind, ChatKind, ChatMode } from "../acp/types";
-import { activeId, chats, chatState, loadingChats, models, renameChat, send, sentAttachments, setMode, setModel, settings } from "../state/app";
-import type { ChatState } from "../state/chat";
+import type { AgentKind, ChatKind, ChatMode, RewindMode } from "../acp/types";
+import { activeId, chats, chatState, loadingChats, models, previewRewind, renameChat, rewindTo, send, sentAttachments, setMode, setModel, settings } from "../state/app";
+import { ownTurn, type ChatState } from "../state/chat";
 import { chatKind } from "../state/group";
-import { area, headerPicker, renameRequest } from "../state/ui";
+import { area, headerPicker, renameRequest, showNote } from "../state/ui";
 import { afterLeave, enterChat, switchPending } from "./chatSwitch";
 import { Composer } from "./Composer";
 import { decodeTitle } from "./decode";
@@ -13,11 +13,14 @@ import { AgentsHome, agentName, ChatHome, Empty, NoChat, QuickEmpty } from "./Em
 import { baseName } from "./files";
 import { Icon } from "./Icon";
 import { AssistantStep, NoticeLine, UserMessage } from "./Message";
+import { BranchBadge } from "./Branch";
 import { Onboarding } from "./Onboarding";
-import { growStep, motionMs, motionOff, usePageIn } from "./motion";
+import { growStep, motionEase, motionMs, motionOff, motionPx, useLeaving, usePageIn } from "./motion";
 import { MenuButton, type PickItem } from "./Picker";
 import { RenameInput } from "./Sidebar";
 import { PageHead } from "./TitleBar";
+import { PlanCard } from "./PlanCard";
+import { RewindMenu, rewindNote, type RewindAsk } from "./RewindMenu";
 import { ToolRow } from "./ToolRow";
 import { groupTurns, userBefore, type Turn } from "./turns";
 import { useChatField } from "./useChat";
@@ -78,7 +81,29 @@ function AgentBadge({ agent }: { agent: AgentKind }): JSX.Element {
   return <span class="agent-badge" title={`This chat runs in ${agentName(agent)}`}><span class={`agent-mark agent-${agent}`} aria-hidden="true" />{agentName(agent)}</span>;
 }
 
+/**
+ * A chat opened from a session still open in its terminal: a green live knot and a quiet line say
+ * that what comes in there shows here. It goes once you write here (the chat is yours then) or the
+ * session goes quiet.
+ */
+export function FollowHint({ on }: { on: boolean }): JSX.Element | null {
+  const { shown, leaving, onAnimationEnd } = useLeaving(on);
+  if (!shown) return null;
+  return (
+    <span
+      class={`follow-hint${leaving ? " is-leaving" : ""}`} role="status" onAnimationEnd={onAnimationEnd}
+      title="New steps from the terminal show here as they happen. Write here to continue the chat in LocalCode."
+    >
+      <span class="terminal-dot is-live" aria-hidden="true" />
+      <span class="follow-hint-label">Following the terminal session</span>
+    </span>
+  );
+}
+
 function Header({ id, title, cwd, kind, agent }: { id: string; title: string; cwd: string; kind: ChatKind; agent?: AgentKind }): JSX.Element {
+  // A chat on a branch of its own shows the branch beside its folder.
+  const summary = chats.value.find((c) => c.id === id);
+  const worktree = summary?.worktree;
   const mode = useChatField(id, pickMode);
   const [renaming, setRenaming] = useState(false);
   // The palette's "Rename chat".
@@ -103,8 +128,10 @@ function Header({ id, title, cwd, kind, agent }: { id: string; title: string; cw
           <h1 title="Double click to rename" onDblClick={() => setRenaming(true)}>{title}</h1>
         )}
         {kind === "code" ? <span class="chat-head-folder" title={cwd} data-tauri-drag-region>{baseName(cwd)}</span> : null}
+        {kind === "code" && !agent && worktree ? <BranchBadge id={id} branch={worktree.branch} base={worktree.base} /> : null}
       </div>
       <div class="chat-head-tools" data-tauri-drag-region>
+        {agent ? <FollowHint on={!!summary?.following} /> : null}
         {agent ? <AgentBadge agent={agent} /> : null}
         {kind === "code" && !agent ? (
           <MenuButton
@@ -188,6 +215,39 @@ function Transcript({ id, cwd, kind, agent }: { id: string; cwd: string; kind: C
     if (u && u.from === undefined) void send(u.text, sentAttachments(activeId.value ?? "", u.id));
   }, []);
 
+  // "Rewind to here" on one of your messages: the question opens once the agent said what would
+  // happen to the files. Chats with other agents have none (their history lives in that agent).
+  const [rewindAsk, setRewindAsk] = useState<RewindAsk | null>(null);
+  const rewindMenu = useLeaving(rewindAsk);
+  const rewindButton = useRef<HTMLElement | null>(null);
+  const askRewind = useCallback(async (itemId: string, button: HTMLElement) => {
+    const turn = ownTurn(chatState(id).value.items, itemId);
+    const turnIndex = turnsNow.current.findIndex((t) => t.user?.id === itemId);
+    if (turn < 0 || turnIndex < 0 || chatState(id).value.running) return;
+    rewindButton.current = button;
+    const preview = await previewRewind(id, turn);
+    if (typeof preview === "string") return showNote(preview, REWIND_NOTE_MS);
+    setRewindAsk({ itemId, turn, turnIndex, under: button.getBoundingClientRect(), preview });
+  }, [id]);
+  const closeRewind = (focusBack = false) => {
+    setRewindAsk(null);
+    if (focusBack) rewindButton.current?.focus();
+  };
+  const pickRewind = async (mode: RewindMode) => {
+    const ask = rewindAsk;
+    if (!ask) return;
+    setRewindAsk(null);
+    // The turns from that message on glide away toward the composer while the agent goes back;
+    // the message lands in the composer once they are gone.
+    const away = mode === "files" ? [] : slideAway(column.current, ask.turnIndex);
+    const r = await rewindTo(id, ask.turn, mode, true, Promise.all(away.map((a) => a.finished.catch(() => undefined))));
+    if (typeof r === "string") {
+      for (const a of away) a.cancel();
+      return showNote(r, REWIND_NOTE_MS);
+    }
+    showNote(rewindNote(r), REWIND_NOTE_MS);
+  };
+
   const placed = useRef(false);
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -241,6 +301,8 @@ function Transcript({ id, cwd, kind, agent }: { id: string; cwd: string; kind: C
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
+    // The rewind question hangs off its button: it does not stay behind when the button moves.
+    if (rewindAsk && Math.abs(el.scrollTop - lastTop.current) > 1) setRewindAsk(null);
     if (el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX) follow.current = true;
     else if (el.scrollTop < lastTop.current) follow.current = false;
     lastTop.current = el.scrollTop;
@@ -248,21 +310,23 @@ function Transcript({ id, cwd, kind, agent }: { id: string; cwd: string; kind: C
 
   // A chat switched to that is still loading stays unseen until its entrance.
   const wait = loading && switchPending(id) ? " switch-wait" : "";
+  const following = !!agent && !!chats.value.find((c) => c.id === id)?.following;
   if (held) return <div class="scroll switch-wait" ref={scroller} />;
   if (st.items.length === 0 && !st.running) {
     // Still loading: nothing yet, rather than the empty state of a chat that is not empty.
     if (loading) return <div class={`scroll${wait}`} ref={scroller} />;
     return (
       <div class="scroll" ref={scroller}>
-        <div class="column column-empty">{kind === "chat" ? <QuickEmpty /> : <Empty folder={baseName(cwd)} path={cwd} agent={agent} />}</div>
+        <div class="column column-empty">{kind === "chat" ? <QuickEmpty /> : <Empty folder={baseName(cwd)} path={cwd} agent={agent} id={id} />}</div>
       </div>
     );
   }
 
   return (
     <div class={`scroll${wait}`} ref={scroller} onScroll={onScroll}>
-      {/* While a turn runs, Retry hides through this class, so finished turns need not re-render. */}
-      <div class={`column${st.running ? " is-running" : ""}`} ref={column}>
+      {/* While a turn runs, Retry hides through this class, so finished turns need not re-render. The
+          same while the chat follows its terminal session: the turn there may still be going. */}
+      <div class={`column${st.running ? " is-running" : ""}${following ? " is-following" : ""}`} ref={column}>
         {turns.map((t, i) => {
           // A question can only be open in the newest turn (tool ids repeat across turns).
           const newest = i === turns.length - 1;
@@ -270,19 +334,44 @@ function Transcript({ id, cwd, kind, agent }: { id: string; cwd: string; kind: C
             <TurnView
               key={t.key} turn={t} index={i} live={st.running && newest}
               waitingFor={newest ? st.permission?.toolCallId : undefined} fresh={shown.current} onRetry={retry}
+              onRewind={agent ? undefined : askRewind} asking={!!rewindAsk && rewindAsk.itemId === t.user?.id}
             />
           );
         })}
         {/* Announces the run, not every streamed word. */}
         <p class="sr-only" role="status" aria-live="polite">{st.running ? "LocalCode is working" : hadRun.current ? "Done" : ""}</p>
       </div>
+      {rewindMenu.shown ? (
+        <RewindMenu
+          ask={rewindMenu.shown} onPick={(m) => void pickRewind(m)} onClose={closeRewind}
+          leaving={rewindMenu.leaving} onAnimationEnd={rewindMenu.onAnimationEnd}
+        />
+      ) : null}
     </div>
   );
+}
+
+// A rewind's outcome is worth reading: the status line holds it a little longer.
+const REWIND_NOTE_MS = 4000;
+
+/**
+ * The turns from `from` on leave like what closes: shorter than an entrance, on the ease-in, a
+ * small way down toward the composer their message goes back to. Nothing moves with motion off.
+ */
+function slideAway(col: HTMLElement | null, from: number): Animation[] {
+  if (!col || motionOff()) return [];
+  const turns = [...col.children].filter((c) => c.classList.contains("turn")).slice(from) as HTMLElement[];
+  if (!turns.length || typeof turns[0].animate !== "function") return [];
+  const timing: KeyframeAnimationOptions = { duration: motionMs("--dur-out-3"), easing: motionEase("--ease-in"), fill: "forwards" };
+  const down = `translateY(${motionPx("--rise-2")}px)`;
+  return turns.map((el) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: down }], timing));
 }
 
 interface TurnProps {
   turn: Turn; index: number; live: boolean; waitingFor: string | undefined; fresh: boolean;
   onRetry: (index: number) => void;
+  /** Rewind to before the turn's message (yours, in a LocalCode chat); `asking`: its question is open. */
+  onRewind?: (itemId: string, button: HTMLElement) => void; asking?: boolean;
 }
 
 // Items never change in place, so a turn whose steps are the same objects looks the same.
@@ -294,21 +383,22 @@ const sameTurn = (a: Turn, b: Turn) => a.user === b.user && a.answer === b.answe
  * alone. `fresh` only matters when the turn mounts.
  */
 const TurnView = memo(TurnViewImpl, (a: TurnProps, b: TurnProps) => a.live === b.live
-  && a.waitingFor === b.waitingFor && a.index === b.index && a.onRetry === b.onRetry && sameTurn(a.turn, b.turn));
+  && a.waitingFor === b.waitingFor && a.index === b.index && a.onRetry === b.onRetry
+  && a.onRewind === b.onRewind && a.asking === b.asking && sameTurn(a.turn, b.turn));
 
-function TurnViewImpl({ turn, index, live, waitingFor, fresh, onRetry }: TurnProps): JSX.Element {
+function TurnViewImpl({ turn, index, live, waitingFor, fresh, onRetry, onRewind, asking }: TurnProps): JSX.Element {
   const retry = useCallback(() => onRetry(index), [onRetry, index]);
   const last = turn.steps[turn.steps.length - 1];
-  const working = live && !waitingFor && (!last || last.type === "notice"
+  const working = live && !waitingFor && (!last || last.type === "notice" || last.type === "plan"
     || (last.type === "tool" && (last.status === "completed" || last.status === "failed")));
   const steps = turn.steps;
   // A thread that ends on a step stops at that step's knot instead of running on into nothing.
-  const endsOnKnot = working || last?.type === "tool";
+  const endsOnKnot = working || last?.type === "tool" || last?.type === "plan";
   const thread = useThreadGrowth(live, fresh);
 
   return (
     <div class={`turn${live ? " is-live" : ""}`} data-key={turn.key}>
-      {turn.user ? <UserMessage item={turn.user} /> : null}
+      {turn.user ? <UserMessage item={turn.user} onRewind={turn.user.from === undefined ? onRewind : undefined} asking={asking} /> : null}
       {/* The turn's number, at the head of its thread (outside it: the thread's children are its steps). */}
       {steps.length || working ? <div class="turn-index" aria-hidden="true"><span>{String(index + 1).padStart(2, "0")}</span></div> : null}
       {steps.length || working ? (
@@ -319,6 +409,7 @@ function TurnViewImpl({ turn, index, live, waitingFor, fresh, onRetry }: TurnPro
             }
             if (s.type === "tool") return <ToolRow key={s.id} item={s} waiting={waitingFor === s.id} />;
             if (s.type === "notice") return <NoticeLine key={s.id} item={s} />;
+            if (s.type === "plan") return <PlanCard key={s.id} item={s} />;
             return null;
           })}
           {working ? (

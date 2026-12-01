@@ -131,3 +131,17 @@
   font-size: 12px; color: var(--text-dim);
 }
 .side-terminal-more:hover { color: var(--text); background: var(--hover); }
+
+/* In the header of a chat that follows its terminal session: the same green knot as the session's row
+   and a quiet mono line, left of the agent's badge. It comes like a menu and leaves the same way. */
+.follow-hint {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; margin-right: 6px;
+  font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); white-space: nowrap;
+  animation: pop-in var(--dur-2) var(--spring) backwards;
+}
+.follow-hint.is-leaving { animation: pop-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+/* Narrow windows keep the knot; its words stay for screen readers and the tooltip. */
+@media (max-width: 860px) {
+  .follow-hint { padding: 0 6px; }
+  .follow-hint-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

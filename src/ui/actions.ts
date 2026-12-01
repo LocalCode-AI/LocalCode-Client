@@ -1,6 +1,6 @@
 import type { AgentKind, Area } from "../acp/types";
 import { activeId, agentKinds, chats, chatState, globalError, loadingChats, newChat, openChat, page } from "../state/app";
-import { AGENT_ORDER, chatArea, chatKind } from "../state/group";
+import { AGENT_ORDER, chatArea, chatKind, projectOf } from "../state/group";
 import { area, focusComposer, lastFolder, rememberFolder, setAreaValue, showNote } from "../state/ui";
 import { expectAreaSwitch, playAreaSwitch } from "./chatSwitch";
 import { baseName, inTauri, pickFolder } from "./files";
@@ -12,6 +12,12 @@ import { baseName, inTauri, pickFolder } from "./files";
 export function startNewChat(): Promise<void> {
   if (area.value === "agents") return startAgentChat(currentAgent());
   return area.value === "chat" ? startQuickChat() : startProjectChat();
+}
+
+/** The project folder of the newest project chat, where a folder picker starts when none was used yet. */
+function newestProject(): string | undefined {
+  const c = chats.value.find((x) => chatKind(x) === "code");
+  return c ? projectOf(c) : undefined;
 }
 
 const LAST_AGENT = "localcode.lastAgent";
@@ -34,7 +40,7 @@ export async function startAgentChat(agent: AgentKind, cwd?: string): Promise<vo
     showNote(`${info.title} is not installed. ${info.setup}`);
     return;
   }
-  const folder = cwd ?? (await pickFolder(lastFolder() ?? chats.value.find((c) => chatKind(c) === "code")?.cwd));
+  const folder = cwd ?? (await pickFolder(lastFolder() ?? newestProject()));
   if (!folder) return;
   rememberFolder(folder);
   try { localStorage.setItem(LAST_AGENT, agent); } catch { /* not kept */ }
@@ -58,7 +64,7 @@ export async function startQuickChat(): Promise<void> {
 
 /** Asks for a folder (starting at the last one used) and opens a new project chat there. */
 export async function startProjectChat(cwd?: string): Promise<void> {
-  const folder = cwd ?? (await pickFolder(lastFolder() ?? chats.value.find((c) => chatKind(c) === "code")?.cwd));
+  const folder = cwd ?? (await pickFolder(lastFolder() ?? newestProject()));
   if (!folder) return;
   rememberFolder(folder);
   await newChat(folder);
@@ -113,7 +119,7 @@ export async function exportChat(id: string | null = activeId.value): Promise<vo
   if (!id || !summary) return;
   // A chat not opened since the start has no transcript here yet: opening it loads it.
   if (id !== activeId.value && chatState(id).value.items.length === 0) await openChat(id);
-  const parts: string[] = [`# ${summary.title}`, "", ...(chatKind(summary) === "code" ? [`Folder: ${summary.cwd}`, ""] : [])];
+  const parts: string[] = [`# ${summary.title}`, "", ...(chatKind(summary) === "code" ? [`Folder: ${projectOf(summary)}`, ...(summary.worktree ? [`Branch: ${summary.worktree.branch}`] : []), ""] : [])];
   for (const it of chatState(id).value.items) {
     if (it.type === "user") parts.push(`## You`, "", it.text, "");
     else if (it.type === "assistant" && it.text.trim()) parts.push(`## LocalCode`, "", it.text, "");

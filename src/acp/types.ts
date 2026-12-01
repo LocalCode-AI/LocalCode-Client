@@ -31,7 +31,20 @@ export interface ToolCall {
   locations?: ToolCallLocation[];
   rawInput?: unknown;
   rawOutput?: { output?: string; error?: string };
-  _meta?: { localcode?: { dangerous?: boolean; reason?: string } };
+  _meta?: { localcode?: { dangerous?: boolean; reason?: string; hunks?: unknown } };
+}
+
+/**
+ * One hunk of a change LocalCode asks about (its permission's `_meta.localcode.hunks`): lines
+ * from oldStart (1-based) are replaced by newLines; before and after are unchanged lines around it.
+ */
+export interface Hunk {
+  oldStart: number;
+  newStart: number;
+  oldLines: string[];
+  newLines: string[];
+  before: string[];
+  after: string[];
 }
 
 /** Only the id is required; every other field replaces the stored one when present. */
@@ -48,7 +61,7 @@ export interface SessionModeState { currentModeId: ChatMode; availableModes: Ses
 export interface AvailableCommand { name: string; description: string; input?: { hint: string } | null }
 
 export type SessionUpdate =
-  | { sessionUpdate: "user_message_chunk"; content: ContentBlock; _meta?: { localcode?: { from?: string } } }
+  | { sessionUpdate: "user_message_chunk"; content: ContentBlock; _meta?: { localcode?: { from?: string; turn?: number } } }
   | { sessionUpdate: "agent_message_chunk"; content: ContentBlock }
   | { sessionUpdate: "agent_thought_chunk"; content: ContentBlock }
   | ({ sessionUpdate: "tool_call" } & ToolCall)
@@ -56,7 +69,12 @@ export type SessionUpdate =
   | { sessionUpdate: "available_commands_update"; availableCommands: AvailableCommand[] }
   | { sessionUpdate: "current_mode_update"; currentModeId: ChatMode }
   | { sessionUpdate: "usage_update"; used: number; size: number }
-  | { sessionUpdate: "notice"; severity: "info" | "error"; title: string; code?: ErrorCode };
+  | { sessionUpdate: "notice"; severity: "info" | "error"; title: string; code?: ErrorCode }
+  // The agent's to-do list (ACP's plan): the whole list each time, replacing the one before.
+  | { sessionUpdate: "plan"; entries: PlanEntry[] };
+
+export type PlanStatus = "pending" | "in_progress" | "completed";
+export interface PlanEntry { content: string; status: PlanStatus; priority?: "high" | "medium" | "low" }
 
 /** Why a turn failed, when the agent knows (an error notice's `code`). */
 export type ErrorCode = "provider_unreachable" | "model_not_found" | "stream_stalled";
@@ -77,7 +95,8 @@ export interface PermissionRequest {
   options: PermissionOption[];
 }
 
-export type PermissionOutcome = { outcome: "selected"; optionId: string } | { outcome: "cancelled" };
+/** rejectHunks: hunks of the change left out; sent as the answer's `_meta.localcode.rejectHunks`. */
+export type PermissionOutcome = { outcome: "selected"; optionId: string; rejectHunks?: number[] } | { outcome: "cancelled" };
 
 // ── Method results ───────────────────────────────────────────────────────────
 
@@ -122,6 +141,10 @@ export interface ChatSummary {
   id: string; title: string; cwd: string; mode: ChatMode; kind?: ChatKind; updatedAt: number;
   /** Set on a chat with another agent (Claude Code, Codex, ...), which LocalCode only passes on. */
   agent?: AgentKind;
+  /** A chat on a branch of its own: `cwd` is then its worktree, `project` the folder it belongs to. */
+  worktree?: { branch: string; base: string; project: string };
+  /** A chat opened from another agent's session still open in a terminal: what comes in there shows here, until you write. */
+  following?: boolean;
 }
 
 export type SettingKind = "toggle" | "choice" | "number" | "text" | "action";
@@ -145,7 +168,15 @@ export interface SettingView {
    * remaining list removes one. Older agents leave it out.
    */
   list?: string[];
+  /**
+   * `permissions` only: the user's permission rules by kind; `_localcode/settings/set` with a whole
+   * new set changes them. Older agents leave it out.
+   */
+  rules?: PermissionRuleSet;
 }
+
+/** The user's permission rules: deny first, then ask, then allow ("shell(npm test)", "edit(src/**)"). */
+export interface PermissionRuleSet { allow: string[]; ask: string[]; deny: string[] }
 
 /** `_localcode/settings/get`, also returned by `_localcode/settings/set`. */
 export interface SettingsPayload { groups: string[]; settings: SettingView[] }
@@ -158,6 +189,22 @@ export interface UndoParams { sessionId: string; all?: boolean }
 
 /** `_localcode/undo` returns an array of these. */
 export interface UndoneChange { path: string; action: "restored" | "removed" }
+
+/**
+ * `_localcode/rewind`: back to before your message number `turn` (counted from 0, other agents'
+ * messages left out; replayed messages carry it as `_meta.localcode.turn`). `all`: the chat and
+ * the files, `chat`: the chat only, `files`: the files only. `dryRun` only says what it would do;
+ * files you changed since the agent did are kept unless `overwrite`.
+ */
+export type RewindMode = "all" | "chat" | "files";
+export interface RewindParams { sessionId: string; turn: number; mode?: RewindMode; dryRun?: boolean; overwrite?: boolean }
+/** What going back would do to one file, its path relative to the chat's folder. `changed`: you changed it since the agent did. */
+export interface RewindFilePlan { path: string; action: "restore" | "remove" | "none" | "unavailable"; changed: boolean }
+/** `_localcode/rewind` with `dryRun`. `tracked` is false when the agent kept no file checkpoints for that message. */
+export interface RewindPreview { turn: number; text: string; files: RewindFilePlan[]; incomplete: boolean; tracked: boolean }
+export interface RewindFileOutcome { path: string; outcome: "restored" | "removed" | "kept" | "unavailable" | "failed"; error?: string }
+/** `_localcode/rewind`. */
+export interface RewindResult { turn: number; text: string; mode: RewindMode; files: RewindFileOutcome[]; incomplete: boolean; tracked: boolean }
 
 /** `_localcode/info` */
 export interface LocalcodeInfo { version: string; configPath: string; workspaceDir: string }
@@ -231,3 +278,71 @@ export interface SkillSaveParams {
   cwd?: string;
   overwrite?: boolean;
 }
+
+// ── Hooks (`_localcode/hooks/list`) ─────────────────────────────────────────
+
+export type HookEvent = "sessionStart" | "userPromptSubmit" | "preToolUse" | "postToolUse" | "stop";
+
+/** One hook: the user's own (config.json) or the open folder's (.localcode/settings.json). */
+export interface HookView {
+  event: HookEvent;
+  /** Tools or groups it runs for, such as "edit"; "" for every tool, or for a turn event. */
+  match: string;
+  run: string;
+  name: string;
+  source: "user" | "project";
+  /** False for a folder's hooks while the folder is not trusted. */
+  active: boolean;
+  timeoutS: number;
+}
+
+/** `_localcode/hooks/list {cwd?}`: listed only, they are edited in the files. */
+export interface HooksList {
+  hooks: HookView[];
+  userFile: string;
+  projectFile: string | null;
+  projectTrusted: boolean;
+  problems: string[];
+}
+
+// ── MCP servers (`_localcode/mcp/*`) ────────────────────────────────────────
+
+/** untrusted: a project's server in a folder that is not trusted; needs-approval: not allowed to start yet. */
+export type McpStatus = "off" | "starting" | "connected" | "error" | "untrusted" | "needs-approval";
+
+/** One server as the agent shows it: never a secret's value, only the names of its env variables or headers. */
+export interface McpServerView {
+  name: string;
+  scope: "user" | "project";
+  source: string;
+  status: McpStatus;
+  /** Why it failed, or that it is restarting. */
+  error?: string;
+  enabled: boolean;
+  transport: "stdio" | "http" | "sse";
+  /** The command line, or the URL without its query. */
+  target: string;
+  secrets: string[];
+  /** Its tools by their own names, while it is connected. */
+  tools: string[];
+}
+
+/** `_localcode/mcp/list {cwd?}`, also returned by `_localcode/mcp/set {cwd?, name, enabled}`. */
+export interface McpServersList { servers: McpServerView[] }
+
+/** `_localcode/worktree/*`: whether a chat can work on a branch of its own, and the one it has. */
+export interface WorktreeView {
+  available: boolean;
+  reason?: string;
+  /** The folder the chat works in now. */
+  cwd: string;
+  worktree?: { branch: string; base: string; path: string; project: string; exists: boolean; changed: number; ahead: number | null };
+}
+
+export interface WorktreeReviewFile { path: string; status: "added" | "modified" | "deleted" | "renamed"; added: number; removed: number }
+
+/** `_localcode/worktree/review`: what the branch changed since it left its base, as a unified diff. */
+export interface WorktreeReview { branch: string; base: string; files: WorktreeReviewFile[]; diff: string; truncated: boolean }
+
+/** `_localcode/worktree/merge`: merged, or not (a conflict, or nothing to merge), with the chat's new state. */
+export type WorktreeMerge = WorktreeView & { merged: boolean; message: string; conflicts?: string[]; nothing?: boolean };

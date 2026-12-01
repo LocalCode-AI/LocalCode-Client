@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals";
 import { render, type JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { motionEase, motionMs, motionOff } from "./motion";
@@ -21,6 +22,9 @@ let played = false;
 let running = false;
 let skipNow: (() => void) | null = null;
 
+/** While the intro is on screen; what waits for it (the update's dialogs) reads this. */
+export const introShowing = signal(false);
+
 function playedThisSession(): boolean {
   try { return sessionStorage.getItem(PLAYED_KEY) === "1"; } catch { return false; }
 }
@@ -35,11 +39,15 @@ export function introPlaying(): boolean {
   return running;
 }
 
-/** Call right after the app's first render, before the first paint. */
-export function playIntro(): void {
+/**
+ * Call right after the app's first render, before the first paint. `updatedTo`: the first start of
+ * a new version, which the line under the name says instead.
+ */
+export function playIntro(opts: { updatedTo?: string } = {}): void {
   if (!introWanted()) return;
   played = true;
   running = true;
+  introShowing.value = true;
   try { sessionStorage.setItem(PLAYED_KEY, "1"); } catch { /* the module flag still holds for this load */ }
   const root = document.documentElement;
   root.classList.add("intro-hold");
@@ -50,12 +58,13 @@ export function playIntro(): void {
     if (ended) return;
     ended = true;
     running = false;
+    introShowing.value = false;
     skipNow = null;
     root.classList.remove("intro-hold", "intro-reveal");
     render(null, host);
     host.remove();
   };
-  render(<Intro end={end} />, host);
+  render(<Intro end={end} sub={opts.updatedTo ? `Updated to ${opts.updatedTo}` : SUBLINE} />, host);
 }
 
 /** Straight to the end state (a key, a click, or the animations setting turned out to be off). */
@@ -63,7 +72,7 @@ export function skipIntro(): void {
   skipNow?.();
 }
 
-function Intro({ end }: { end: () => void }): JSX.Element {
+function Intro({ end, sub: line }: { end: () => void; sub: string }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const lockup = useRef<HTMLSpanElement>(null);
   const mark = useRef<SVGSVGElement>(null);
@@ -148,7 +157,7 @@ function Intro({ end }: { end: () => void }): JSX.Element {
           <span class="sweep">{letters.map((ch, i) => <span key={i}>{ch}</span>)}</span>
         </span>
       </span>
-      <p ref={sub} class="intro-sub">{SUBLINE}</p>
+      <p ref={sub} class="intro-sub">{line}</p>
     </div>
   );
 }

@@ -10,20 +10,29 @@ import { focusComposer, focusSetting } from "../state/ui";
 import { checkNow, updateStatus, type UpdateStatus } from "../state/update";
 import { display, needsRestart, restartApp, setGpu } from "../state/display";
 import { setSnow, setTheme, snow, theme, THEME_LABEL, THEMES, type Theme } from "../state/theme";
+import { notificationsOn, setNotifications } from "../state/notify";
+import { requestTour } from "../state/tour";
 import { baseName, inTauri } from "./files";
 import { Icon } from "./Icon";
+import { HooksAction, HooksList } from "./Hooks";
+import { McpAction, McpList } from "./McpServers";
+import { PermissionRules } from "./PermissionRules";
 import { MenuButton, type PickItem } from "./Picker";
 import { Segments } from "./Segments";
 import { buildSections, DESKTOP, MORE, searchSections, sectionOf, subGroups } from "./settingsSections";
 
 // Terminal-only: the app has its own mouse handling.
-const TUI_ONLY = new Set(["mouse"]);
+const TUI_ONLY = new Set(["mouse", "bell"]);
 // The agent's hints for actions describe the terminal's keys; toolMode's starts in lower case.
 const HINT: Record<string, string> = {
   model: "Pick one of the models on the server",
   toolMode: "Auto uses the server's tool API when the model supports it",
+  // The field below the list shows an example; a code example in the hint would wrap mid-word.
+  permissions: "Allow, ask or deny by tool and command",
 };
-const CHOICE_LABEL: Record<string, string> = { lmstudio: "LM Studio", ollama: "Ollama" };
+// Under "Permissions" the agent's "permission rules" are just the rules.
+const LABEL: Record<string, string> = { permissions: "Rules" };
+const CHOICE_LABEL: Record<string, string> = { lmstudio: "LM Studio", ollama: "Ollama", "openai-compatible": "OpenAI compatible" };
 // What the agent reads as project rules, in its order.
 const RULE_FILES = ["LOCALCODE.md", "AGENTS.md"];
 const SEGMENTS_MAX = 4;
@@ -82,6 +91,7 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
   const found = searching ? searchSections(sections, query, desktopHint) : [];
   // The app's own look is not an agent setting: the search finds it by these words.
   const lookFound = searching && APPEARANCE_WORDS.test(query.trim());
+  const notifyFound = searching && NOTIFY_WORDS.test(query.trim());
 
   // Focus goes back where it was, as soon as it starts closing.
   const giveBack = () => {
@@ -194,11 +204,12 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
           <header class="settings-pane-head">
             <h3 class="settings-pane-title">{searching ? "Search" : current.title}</h3>
             <p class="settings-pane-desc" role={searching ? "status" : undefined}>
-              {!searching ? current.description : found.length ? "Matches from every section." : `No settings match "${query.trim()}".`}
+              {!searching ? current.description : found.length || notifyFound ? "Matches from every section." : `No settings match "${query.trim()}".`}
             </p>
           </header>
           <div class="settings-scroll" ref={scroller}>
             {searching && lookFound ? <Appearance /> : null}
+            {searching && notifyFound ? <Notifications /> : null}
             {searching
               ? found.map((f) => (
                 <section key={f.section.id} class="set-found" aria-label={f.section.title}>
@@ -207,7 +218,7 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
                   {f.about ? <About /> : null}
                 </section>
               ))
-              : current.title === DESKTOP ? <><Graphics /><About /></>
+              : current.title === DESKTOP ? <><Graphics /><Notifications /><About /><TourAgain /></>
               : current.title === INTERFACE ? <><Appearance />{subGroups(current.rows).map((g, _i, all) => (
                 <section key={g.name} class="set-sub" aria-label={g.name}>
                   {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
@@ -270,6 +281,36 @@ function Appearance(): JSX.Element {
             </div>
           </div>
         ) : null}
+      </div>
+    </section>
+  );
+}
+
+const NOTIFY_WORDS = /notif|alert|background|desktop|benachricht|hinweis|toast/i;
+
+/** System notifications while the window is in the background (state/notify.ts). Kept in this window, not in the agent. */
+function Notifications(): JSX.Element {
+  const on = notificationsOn.value;
+  return (
+    <section class="set-sub" aria-label="Notifications">
+      <h4 class="set-sub-name">Notifications</h4>
+      <div class="set-rows">
+        <div class="set-row" data-setting="notifications">
+          <div class="set-text">
+            <span class="set-label" id="set-notifications">Notifications</span>
+            <span class="set-hint">
+              While LocalCode is in the background: when a chat is done or waits for your answer. They show the chat's title, never its messages.
+            </span>
+          </div>
+          <div class="set-control">
+            <button
+              type="button" role="switch" aria-checked={on} aria-labelledby="set-notifications"
+              class={`switch${on ? " is-on" : ""}`} onClick={() => setNotifications(!on)}
+            >
+              <span class="switch-knob" />
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -403,7 +444,7 @@ function Row({ s }: { s: SettingView }): JSX.Element {
     setNote(null);
     return e;
   };
-  const label = sentenceCase(s.label);
+  const label = LABEL[s.id] ?? sentenceCase(s.label);
   const hint = desktopHint(s);
   const labelId = `set-${s.id}`;
 
@@ -419,6 +460,9 @@ function Row({ s }: { s: SettingView }): JSX.Element {
         <Control s={s} label={label} labelId={labelId} save={save} setError={setError} setNote={setNote} />
       </div>
       {s.id === "trusted" ? <Trusted s={s} save={save} /> : null}
+      {s.id === "permissions" ? <PermissionRules s={s} save={save} /> : null}
+      {s.id === "hooks" ? <HooksList /> : null}
+      {s.id === "mcp" ? <McpList /> : null}
     </div>
   );
 }
@@ -467,6 +511,8 @@ function Control({ s, label, labelId, save, setError, setNote }: ControlProps): 
     case "action":
       if (s.id === "model") return <ModelAction s={s} label={label} />;
       if (s.id === "rules") return <RulesAction setError={setError} />;
+      if (s.id === "hooks") return <HooksAction setError={setError} />;
+      if (s.id === "mcp") return <McpAction fallback={s.value} />;
       return <span class="set-value">{sentenceCase(s.value)}</span>;
     default:
       return null;
@@ -645,4 +691,24 @@ async function findRules(cwd: string): Promise<string | undefined> {
     if ((await completeFiles(cwd, name)).includes(name)) return name;
   }
   return undefined;
+}
+
+/** The first start's tour, again: Settings closes and the tour comes in its place. */
+function TourAgain(): JSX.Element {
+  return (
+    <section class="set-sub" aria-label="Help">
+      <h4 class="set-sub-name">Help</h4>
+      <div class="set-rows">
+        <div class="set-row" data-setting="tour">
+          <div class="set-text">
+            <span class="set-label">Tour</span>
+            <span class="set-hint">A short look around LocalCode, as on the first start.</span>
+          </div>
+          <div class="set-control">
+            <button type="button" class="button-quiet" onClick={() => { page.value = "chat"; requestTour(); }}>Show again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }

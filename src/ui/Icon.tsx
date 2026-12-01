@@ -20,6 +20,8 @@ const PATHS = {
   x: <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />,
   copy: <><rect x="5.75" y="5.75" width="7.5" height="7.5" /><path d="M10.25 2.75h-7.5v7.5" /></>,
   retry: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.5v2.75H6" />,
+  // Back up the thread to a knot: rewind the chat to a message.
+  rewind: <><path d="M13.25 12.75V9.5a3.25 3.25 0 0 0-3.25-3.25H4.5M7 3.75 4.5 6.25 7 8.75" /><rect x="2" y="11" width="3" height="3" fill="currentColor" stroke="none" /></>,
   // A wand whose tip is a knot of the thread: a skill the agent can pick up.
   skill: <><path d="M3 13 9.25 6.75" /><rect x="9.25" y="2.75" width="4" height="4" /><path d="M5.5 2.5v2M4.5 3.5h2M12.5 9.5v2M11.5 10.5h2" /></>,
   sidebar: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M6.25 3.25v9.5" /></>,

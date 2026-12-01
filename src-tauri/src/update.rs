@@ -26,6 +26,88 @@ const PACKAGE_REFUSED: &str =
 /// Why the agent does not restart once a staged update has replaced its files.
 pub const RESTART_TO_FINISH: &str = "LocalCode was updated. Restart it to finish the update.";
 
+/// The update preview (LOCALCODE_DEMO_UPDATE=1, or `fail` for a download that fails once): the
+/// webview pretends an update (src/state/updateDemo.ts) and the restart is a real one, but nothing
+/// is downloaded or installed. Never on without the variable.
+pub const DEMO_VAR: &str = "LOCALCODE_DEMO_UPDATE";
+/// Set for the process a preview restarts into, so it shows the "Updated" moment.
+const DEMO_UPDATED_VAR: &str = "LOCALCODE_DEMO_UPDATED";
+/// How long the preview's pretend installer takes, with the window on its farewell.
+const DEMO_INSTALL: Duration = Duration::from_millis(1400);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Demo {
+    Offer,
+    /// The first download fails, so the error and Try again can be seen.
+    Fail,
+    /// Started by the preview's restart.
+    Updated,
+}
+
+impl Demo {
+    fn name(self) -> &'static str {
+        match self {
+            Demo::Offer => "offer",
+            Demo::Fail => "fail",
+            Demo::Updated => "updated",
+        }
+    }
+}
+
+/// The preview from the two variables; anything but `1`, `offer` or `fail` is no preview.
+fn demo_from(var: Option<&str>, updated: Option<&str>) -> Option<Demo> {
+    let mode = match var?.trim() {
+        "1" | "offer" => Demo::Offer,
+        "fail" => Demo::Fail,
+        _ => return None,
+    };
+    Some(if updated == Some("1") { Demo::Updated } else { mode })
+}
+
+/// Read once at start. The marker for the "Updated" moment is taken off the environment, so a
+/// later restart (or the agent) does not inherit it.
+pub fn demo() -> Option<Demo> {
+    let var = std::env::var(DEMO_VAR).ok();
+    let updated = std::env::var(DEMO_UPDATED_VAR).ok();
+    std::env::remove_var(DEMO_UPDATED_VAR);
+    demo_from(var.as_deref(), updated.as_deref())
+}
+
+/// What the webview reads before its first script runs (a fixed word, never outside input).
+pub fn demo_script(demo: Demo) -> String {
+    format!("window.__LOCALCODE_DEMO_UPDATE__ = \"{}\";", demo.name())
+}
+
+/// The preview's own webview data (storage, cache), so it never touches the installed app's.
+/// A new preview starts clean; the one a preview restarts into keeps it.
+pub fn demo_data_dir(demo: Demo) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join("LocalCode-update-preview");
+    if demo != Demo::Updated {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    dir
+}
+
+/// The preview's restart: the same close path as a real update, then a pretend install.
+#[tauri::command]
+pub fn update_demo_restart<R: Runtime>(app: AppHandle<R>, demo: State<'_, DemoMode>) -> Result<(), String> {
+    if demo.0.is_none() {
+        return Err(NOT_READY.into());
+    }
+    crate::close(&app, crate::Then::DemoUpdate);
+    Ok(())
+}
+
+/// Whether this run is a preview (read once in setup).
+pub struct DemoMode(pub Option<Demo>);
+
+/// Called by the close path for the preview: as long as a small installer, then the new start
+/// shows the "Updated" moment.
+pub fn demo_apply() {
+    std::thread::sleep(DEMO_INSTALL);
+    std::env::set_var(DEMO_UPDATED_VAR, "1");
+}
+
 /// The update found by the last check, and how far it got.
 #[derive(Default)]
 pub struct Updates(Mutex<Pending>);
@@ -277,17 +359,58 @@ mod tests {
             conf["plugins"]["updater"]["endpoints"][0],
             "https://github.com/LocalCode-AI/LocalCode-Client/releases/latest/download/latest.json"
         );
-        assert_eq!(conf["plugins"]["updater"]["windows"]["installMode"], "passive");
+        // No installer window: the app's own farewell covers the restart, and NSIS (a per-user
+        // install, no admin prompt) starts the new version by itself (/S /UPDATE /R).
+        assert_eq!(conf["plugins"]["updater"]["windows"]["installMode"], "quiet");
         // Signed updater files only in CI, where the key is (release.yml adds this with --config).
         assert!(conf["bundle"].get("createUpdaterArtifacts").is_none());
         // The plugin reads its section like this at startup; a section it refuses stops the app.
         let parsed: tauri_plugin_updater::Config = serde_json::from_value(conf["plugins"]["updater"].clone()).unwrap();
         assert_eq!(parsed.endpoints.len(), 1);
-        assert_eq!(parsed.windows.unwrap().install_mode.to_string(), "passive");
+        let mode = parsed.windows.unwrap().install_mode;
+        assert_eq!(mode.to_string(), "quiet");
+        assert_eq!(mode.nsis_args(), ["/S"]);
         // A tampered latest.json cannot pair a newer version number with an older signed release:
         // the signature's trusted comment carries the version (`tauri build` writes it).
         assert_eq!(conf["plugins"]["updater"]["requireSignedVersion"], true);
         assert!(parsed.require_signed_version);
+    }
+
+    #[test]
+    fn windows_installs_per_user_so_the_quiet_update_needs_no_admin() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        // tauri-bundler's NSIS default is currentUser (RequestExecutionLevel user); perMachine or
+        // both would ask for admin rights, which a silent installer cannot.
+        let mode = conf["bundle"]["windows"]["nsis"]["installMode"].as_str().unwrap_or("currentUser");
+        assert_eq!(mode, "currentUser");
+    }
+
+    #[test]
+    fn the_preview_is_off_without_its_variable() {
+        assert_eq!(demo_from(None, None), None);
+        assert_eq!(demo_from(None, Some("1")), None);
+        assert_eq!(demo_from(Some(""), None), None);
+        assert_eq!(demo_from(Some("0"), None), None);
+        assert_eq!(demo_from(Some("yes"), None), None);
+        assert_eq!(demo_from(Some("1"), None), Some(Demo::Offer));
+        assert_eq!(demo_from(Some("offer"), None), Some(Demo::Offer));
+        assert_eq!(demo_from(Some("fail"), None), Some(Demo::Fail));
+        assert_eq!(demo_from(Some("1"), Some("1")), Some(Demo::Updated));
+        assert_eq!(demo_from(Some("fail"), Some("0")), Some(Demo::Fail));
+    }
+
+    #[test]
+    fn the_preview_script_sets_one_fixed_word() {
+        assert_eq!(demo_script(Demo::Offer), r#"window.__LOCALCODE_DEMO_UPDATE__ = "offer";"#);
+        assert_eq!(demo_script(Demo::Updated), r#"window.__LOCALCODE_DEMO_UPDATE__ = "updated";"#);
+        assert_eq!(demo_script(Demo::Fail), r#"window.__LOCALCODE_DEMO_UPDATE__ = "fail";"#);
+    }
+
+    #[test]
+    fn the_preview_keeps_its_webview_data_apart() {
+        let dir = demo_data_dir(Demo::Updated);
+        assert!(dir.starts_with(std::env::temp_dir()));
+        assert!(dir.ends_with("LocalCode-update-preview"));
     }
 
     #[test]

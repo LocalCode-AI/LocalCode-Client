@@ -90,3 +90,14 @@ export function attachmentName(b: ContentBlock): string {
   const uri = b.type === "resource" ? b.resource.uri : b.type === "image" ? b.uri ?? "image" : "text";
   return decodeURIComponent(uri.split("/").pop() || uri);
 }
+
+/**
+ * Text and files for a chat's composer to take over now (a message rewound back into it). The
+ * composer of that chat clears it once taken; a chat not on screen finds the same in its draft.
+ */
+export const composerFill = signal<{ chatId: string; text: string; files: ContentBlock[] } | null>(null);
+
+export function fillComposer(chatId: string, text: string, files: ContentBlock[]): void {
+  keepDraft(chatId, text, files);
+  composerFill.value = { chatId, text, files };
+}

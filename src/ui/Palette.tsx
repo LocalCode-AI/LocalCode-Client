@@ -8,6 +8,7 @@ import { agentRows, openAgent } from "../state/agents";
 import { chatKind } from "../state/group";
 import { isPinned, togglePin } from "../state/pins";
 import { openSkills } from "../state/skills";
+import { requestTour } from "../state/tour";
 import { area, focusSetting, headerPicker, paletteOpen, renameRequest, sidebarOpen } from "../state/ui";
 import { exportChat, startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { agentName } from "./Empty";
@@ -102,6 +103,8 @@ function commands(confirmDelete: () => void): Command[] {
     }
   }
   list.push({ id: "restart", label: "Restart the agent", run: () => void restartAgent() });
+  // The first start's tour, again (Tour.tsx); it comes once the palette has gone.
+  list.push({ id: "tour", label: "Show the tour", run: requestTour });
   return list;
 }
 

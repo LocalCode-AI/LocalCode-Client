@@ -13,7 +13,11 @@ import { Settings } from "./ui/Settings";
 import { Sidebar } from "./ui/Sidebar";
 import { Skills } from "./ui/Skills";
 import { Snow } from "./ui/Snow";
+import { Farewell } from "./ui/Farewell";
+import { UpdateDialogHost } from "./ui/UpdateDialog";
+import { WhatsNewHost } from "./ui/WhatsNew";
 import { installWindowState, PageHead, WindowControls } from "./ui/TitleBar";
+import { Tour } from "./ui/Tour";
 
 const PAGE_TITLE: Record<string, string> = { agents: "Agents" };
 
@@ -40,8 +44,13 @@ export function App(): JSX.Element {
       </main>
       {settingsDialog.shown ? <Settings leaving={settingsDialog.leaving} onAnimationEnd={settingsDialog.onAnimationEnd} /> : null}
       <Snow />
+      <UpdateDialogHost />
+      <WhatsNewHost />
+      <Farewell />
       <WindowControls />
       {palette.shown ? <Palette leaving={palette.leaving} onAnimationEnd={palette.onAnimationEnd} /> : null}
+      {/* The first start's tour; it waits for the intro, the onboarding and the update's moments. */}
+      <Tour />
       {/* Always there, so screen readers hear the note when it appears. */}
       <div class="status-live" role="status" aria-live="polite">{statusNote.value ? <p class="status-note">{statusNote.value}</p> : null}</div>
     </div>

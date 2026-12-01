@@ -1,7 +1,8 @@
 {
   "name": "localcode-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,12 +11,15 @@
     "tauri": "tauri",
     "bridge": "node scripts/dev-bridge.mjs",
     "bundle-agent": "node scripts/bundle-agent.mjs",
-    "updater:keygen": "node scripts/updater-keygen.mjs"
+    "updater:keygen": "node scripts/updater-keygen.mjs",
+    "setup:build": "vite build --config installer/vite.config.ts && cd installer && tauri build --no-bundle",
+    "setup:dev": "vite --config installer/vite.config.ts"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-notification": "~2.8.1",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "highlight.js": "^11.12.0",
     "marked": "^18.3.0",

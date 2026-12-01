@@ -175,7 +175,7 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "- **Windows 10 and 11**: \`LocalCode_${VERSION}_x64-setup.exe\` (or the \`.msi\`). The app is not signed yet, so SmartScreen may say \"Windows protected your PC\". Click \"More info\", then \"Run anyway\"."
+            echo "- **Windows 10 and 11**: \`LocalCode-Desktop-Setup-${VERSION}.exe\`. It installs LocalCode for your account, no admin rights needed, and updates an installed version in place. The plain \`LocalCode_${VERSION}_x64-setup.exe\` and the \`.msi\` are here too. The app is not signed yet, so SmartScreen may say \"Windows protected your PC\". Click \"More info\", then \"Run anyway\"."
             echo "- **macOS 13.5 or later**, Apple Silicon and Intel: \`LocalCode_${VERSION}_universal.dmg\`. Open it and drag LocalCode to Applications. The app is not notarized yet, so macOS stops the first start. On macOS 13 and 14, right-click LocalCode in Applications, choose Open, then Open again. On macOS 15 and later, try to open it once, then go to System Settings > Privacy & Security and click \"Open Anyway\"."
             echo "- **Linux** x86_64 on Ubuntu 22.04, Debian 12 or newer (glibc 2.35, webkit2gtk 4.1): \`LocalCode_${VERSION}_amd64.AppImage\` (make it executable, then run it) or \`LocalCode_${VERSION}_amd64.deb\` (\`sudo apt install ./LocalCode_${VERSION}_amd64.deb\`)."
             echo
@@ -271,6 +271,11 @@ jobs:
         if: env.MODE == 'dry'
         run: npm run tauri -- build --no-bundle --target "${{ matrix.target }}"
 
+      # Without an NSIS setup to carry, LocalCode Setup builds as its preview only (--demo).
+      - name: Build LocalCode Setup (dry run, without the app inside)
+        if: env.MODE == 'dry' && runner.os == 'Windows'
+        run: npm run setup:build
+
       # Settings only CI needs, merged into tauri.conf.json with --config.
       - name: Build settings
         if: env.MODE != 'dry'
@@ -322,6 +327,45 @@ jobs:
           updaterJsonPreferNsis: true
           retryAttempts: 1
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config tauri-ci.conf.json
+
+      # LocalCode Setup (installer/): a small window in the app's own look that carries the NSIS
+      # setup just built, checks its SHA256 and runs it silently for the current user. It is the main
+      # Windows download; the NSIS setup stays in the release for the updater and as a plain setup.
+      - name: Build LocalCode Setup and upload it to the draft release
+        if: env.MODE != 'dry' && runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          # The ${...} below are JavaScript template literals.
+          # shellcheck disable=SC2016
+          nsis=$(node -e '
+            const hits = JSON.parse(process.env.ARTIFACTS).filter((p) => /_x64-setup\.exe$/.test(p));
+            if (hits.length !== 1) { console.error(`Expected one NSIS setup, found ${hits.length}.`); process.exit(1); }
+            console.log(hits[0]);
+          ')
+          echo "LocalCode Setup carries $nsis"
+          # build.rs refuses a file that is not the NSIS setup of this version.
+          LOCALCODE_SETUP_PAYLOAD="$nsis" npm run setup:build
+          name="LocalCode-Desktop-Setup-$VERSION.exe"
+          cp installer/src-tauri/target/release/localcode-setup.exe "$RUNNER_TEMP/$name"
+          ls -l "$nsis" "$RUNNER_TEMP/$name"
+          # It carries the whole NSIS setup, so it must be bigger than that.
+          if [ "$(stat -c %s "$RUNNER_TEMP/$name")" -le "$(stat -c %s "$nsis")" ]; then
+            echo "::error::$name is smaller than the NSIS setup it should carry."
+            exit 1
+          fi
+          # A re-run of this job replaces the one it uploaded before.
+          old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --paginate \
+            --jq ".[] | select(.name == \"$name\") | .id")
+          if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
+          curl -fsS -o /dev/null -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+            --data-binary @"$RUNNER_TEMP/$name" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name"
+          echo "Uploaded $name."
 
       # The agent's node has to arrive executable in what users download.
       - name: Check the bundled node
@@ -411,7 +455,7 @@ jobs:
         working-directory: assets
         run: |
           missing=0
-          for pattern in '*_x64-setup.exe' '*_x64_*.msi' '*_universal.dmg' '*_amd64.AppImage' '*_amd64.deb'; do
+          for pattern in "LocalCode-Desktop-Setup-$VERSION.exe" '*_x64-setup.exe' '*_x64_*.msi' '*_universal.dmg' '*_amd64.AppImage' '*_amd64.deb'; do
             if ! compgen -G "$pattern" > /dev/null; then
               echo "::error::The release has no $pattern."
               missing=1

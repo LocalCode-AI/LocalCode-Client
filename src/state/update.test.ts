@@ -191,7 +191,8 @@ describe("the banner's states", () => {
     api.download.mockRejectedValue("The update could not be verified and was not installed.");
     await start(api);
     await startUpdate();
-    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "The update could not be verified and was not installed." });
+    // It stopped on the thread's first step: the bytes never got as far as the check.
+    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "The update could not be verified and was not installed.", at: "download" });
   });
 
   it("restarts through the app, and comes back with the reason when that fails", async () => {
@@ -203,7 +204,7 @@ describe("the banner's states", () => {
     expect(api.restart).toHaveBeenCalledTimes(1);
     expect(appUpdate.value!.phase).toEqual({ kind: "restarting" });
     fail("The update could not be installed: access denied.");
-    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "The update could not be installed: access denied." });
+    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "The update could not be installed: access denied.", at: "ready" });
     expect(recover).toHaveBeenCalledTimes(1);
   });
 
@@ -213,7 +214,7 @@ describe("the banner's states", () => {
     await start(api);
     await startUpdate();
     await restartNow();
-    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "No update is ready. Check for updates again." });
+    expect(appUpdate.value!.phase).toEqual({ kind: "failed", message: "No update is ready. Check for updates again.", at: "ready" });
   });
 
   it("hides a finished download for this session only", async () => {

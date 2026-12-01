@@ -57,7 +57,7 @@ Object.assign(handlers, {
     { agent: "claude", sessionId: "11111111-2222-4333-8444-555555555555", title: "Speed up checkout", cwd: "/shop", updatedAt: Date.now() - 60_000, live: true, chatId: null },
     { agent: "claude", sessionId: "22222222-2222-4333-8444-555555555555", title: "Already opened", cwd: "/shop", updatedAt: 3, live: false, chatId: "a_claude000001" },
   ],
-  "_localcode/agents/open": (p: any) => ({ id: "a_opened000001", title: "Speed up checkout", cwd: "/shop", mode: "build", kind: "code", agent: p.agent, updatedAt: Date.now() }),
+  "_localcode/agents/open": (p: any) => ({ id: "a_opened000001", title: "Speed up checkout", cwd: "/shop", mode: "build", kind: "code", agent: p.agent, updatedAt: Date.now(), following: true }),
 });
 
 const app = await import("../state/app");
@@ -67,6 +67,7 @@ const actions = await import("./actions");
 const { wayTo } = await import("./chatSwitch");
 const { Sidebar } = await import("./Sidebar");
 const external = await import("../state/external");
+const { ChatView } = await import("./ChatView");
 
 beforeAll(async () => {
   localStorage.clear();
@@ -143,6 +144,30 @@ describe("the Agents area", () => {
     expect(sent.filter((r) => r.method === "session/load").at(-1)!.params.sessionId).toBe("a_opened000001");
     // Opened, it is a chat now: no longer among the terminal sessions.
     expect(root.querySelectorAll(".terminal-row")).toHaveLength(0);
+    render(null, root);
+    root.remove();
+  });
+
+  it("says in the header while the chat follows its terminal session, and stops saying it when that ends", async () => {
+    expect(app.activeId.value).toBe("a_opened000001");
+    const root = document.createElement("div");
+    document.body.append(root);
+    await act(() => { render(<ChatView />, root); });
+    const hint = root.querySelector(".chat-head-tools .follow-hint");
+    expect(hint?.textContent).toBe("Following the terminal session");
+    expect(hint?.getAttribute("role")).toBe("status");
+    expect(hint?.querySelector(".terminal-dot.is-live")).not.toBeNull();
+    // The hint stands left of the agent's badge.
+    expect(hint?.nextElementSibling?.classList.contains("agent-badge")).toBe(true);
+    // You wrote in the app (or the session went quiet): the agent says it stopped.
+    await act(async () => {
+      lineCb(JSON.stringify({ jsonrpc: "2.0", method: "_localcode/agents/following", params: { sessionId: "a_opened000001", following: false } }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(app.chats.value.find((c) => c.id === "a_opened000001")?.following).toBeUndefined();
+    const leaving = root.querySelector(".follow-hint");
+    // It leaves with its animation, or at once where animations are off.
+    expect(leaving === null || leaving.classList.contains("is-leaving")).toBe(true);
     render(null, root);
     root.remove();
   });

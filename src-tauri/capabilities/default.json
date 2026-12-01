@@ -12,9 +12,14 @@
     "core:window:allow-is-maximized",
     "dialog:allow-open",
     "opener:default",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify",
+    "notification:allow-register-listener",
+    "notification:allow-remove-listener",
     {
       "identifier": "opener:allow-open-path",
-      "allow": [{ "path": "**/LOCALCODE.md" }, { "path": "**/AGENTS.md" }]
+      "allow": [{ "path": "**/LOCALCODE.md" }, { "path": "**/AGENTS.md" }, { "path": "**/.localcode/config.json" }]
     }
   ]
 }

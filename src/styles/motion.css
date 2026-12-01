@@ -233,3 +233,5 @@
 @keyframes ring-fade { from { opacity: 0; } 20% { opacity: 1; } 65% { opacity: 1; } to { opacity: 0; } }
 /* A pick's check springs in from a quarter turn. */
 @keyframes check-in { from { opacity: 0; transform: scale(.4) rotate(-45deg); } }
+/* A to-do's check draws itself as it gets done (a path with pathLength 1). */
+@keyframes check-draw { from { stroke-dashoffset: 1; } }

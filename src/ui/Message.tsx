@@ -16,11 +16,29 @@ export const UserMessage = memo(UserMessageImpl);
 export const AssistantStep = memo(AssistantStepImpl);
 export const NoticeLine = memo(NoticeLineImpl);
 
-function UserMessageImpl({ item }: { item: Extract<Item, { type: "user" }> }): JSX.Element {
+/** `onRewind`: your message in a LocalCode chat, which can go back to before it ("Rewind to here"). */
+function UserMessageImpl({ item, onRewind, asking }: {
+  item: Extract<Item, { type: "user" }>; onRewind?: (itemId: string, button: HTMLElement) => void; asking?: boolean;
+}): JSX.Element {
   return (
     <div class="user">
       {item.from !== undefined ? <span class="user-from">{item.from ? `From ${item.from}` : "From another agent"}</span> : null}
-      <div class="user-text">{item.text}</div>
+      {onRewind ? (
+        <div class="user-row">
+          <div class={`user-actions${asking ? " is-open" : ""}`}>
+            <button
+              type="button" class="icon-button rewind-button" aria-label="Rewind to here" title="Rewind to here"
+              aria-haspopup="menu" aria-expanded={asking ? true : undefined}
+              onClick={(e) => onRewind(item.id, e.currentTarget)}
+            >
+              <Icon name="rewind" />
+            </button>
+          </div>
+          <div class="user-text">{item.text}</div>
+        </div>
+      ) : (
+        <div class="user-text">{item.text}</div>
+      )}
     </div>
   );
 }

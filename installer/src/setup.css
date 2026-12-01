@@ -1,0 +1,275 @@
+/* The setup's window. Tokens, fonts and the motion system come from the app (src/styles); the few
+   app pieces it shows (brand, buttons, switch, window controls, ghost word, greeting) are set here
+   the way the app sets them, so both read as one thing. Only opacity and transform move, except
+   the check that draws itself (stroke-dashoffset, as in the app's to-do list). */
+
+/* ── Frame ───────────────────────────────────────────────────────────────── */
+
+.setup { position: relative; height: 100%; display: flex; flex-direction: column; }
+.setup-top { position: relative; height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding-left: 16px; }
+.setup-body { position: relative; flex: 1; min-height: 0; }
+.setup-foot {
+  position: absolute; left: 72px; right: 24px; bottom: 16px; display: flex; justify-content: space-between; gap: 16px;
+  pointer-events: none;
+}
+
+.brand { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-bright); letter-spacing: 0.01em; cursor: default; user-select: none; }
+.brand .logo-mark { color: var(--text-bright); margin-left: -3px; }
+/* The preview says so in the special-mode rose, small, next to the name. */
+.setup-tag {
+  padding: 1px 6px; border-radius: 5px; font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .04em;
+  color: var(--rose); background: color-mix(in srgb, var(--rose) 12%, transparent); cursor: default; user-select: none;
+}
+
+/* Minimize and close, square, full row height, flush with the window's corner (as in the app),
+   above everything, the intro included. */
+.win-controls { position: fixed; top: 0; right: 0; z-index: 110; display: flex; }
+.win-button {
+  width: 46px; height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 0; color: var(--text);
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.win-button:hover { background: var(--hover); color: var(--text-bright); }
+.win-button:active { background: var(--border); }
+.win-button:focus-visible { outline-offset: -2px; }
+.win-close:hover { background: color-mix(in srgb, var(--red) 85%, transparent); color: var(--on-red); }
+.win-close:active { background: color-mix(in srgb, var(--red) 70%, transparent); color: var(--on-red); }
+/* While the files are copied, closing waits. */
+.win-button:disabled, .win-button:disabled:hover { background: none; color: var(--text-ghost); }
+
+/* ── Buttons (app.css, settings.css) ─────────────────────────────────────── */
+
+.button-primary, .button-quiet {
+  height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 10px;
+  border-radius: var(--radius-inline); font-size: 13px; line-height: 1;
+}
+.button-primary { border: 0; background: var(--blue); color: var(--bg); font-weight: 600; }
+.button-primary:hover { background: var(--blue-soft); }
+.button-quiet { border: 1px solid var(--border); background: none; color: var(--text); }
+.button-quiet:hover { background: var(--hover); color: var(--text-bright); }
+.button-quiet:disabled, .button-primary:disabled { opacity: .6; }
+.button-quiet:disabled:hover { background: none; color: var(--text); }
+.button-primary:disabled:hover { background: var(--blue); }
+.text-button {
+  height: 24px; padding: 0 4px; margin-left: 2px; background: none; border: 0; border-radius: 6px;
+  font-size: 13px; line-height: 1; color: var(--blue);
+}
+.text-button:hover { color: var(--blue-soft); background: var(--hover); }
+.button-primary, .button-quiet, .text-button {
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+:is(.button-primary, .button-quiet, .text-button):active:not(:disabled) { transform: scale(.97); }
+
+.roll { --roll-h: 16px; display: inline-block; height: var(--roll-h); overflow: hidden; line-height: var(--roll-h); vertical-align: top; }
+.roll-inner { display: flex; flex-direction: column; transition: transform var(--dur-3) var(--ease-out); }
+.roll-inner > span { display: flex; align-items: center; justify-content: center; height: var(--roll-h); }
+.roll-inner[data-roll]::after { content: attr(data-roll); content: attr(data-roll) / ""; height: var(--roll-h); }
+button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
+
+/* A square knob, like the thread's knots (settings.css). */
+.switch {
+  position: relative; width: 34px; height: 18px; padding: 0; flex-shrink: 0;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.switch-knob {
+  position: absolute; top: 3px; left: 3px; width: 10px; height: 10px;
+  background: var(--text-dim); transition: transform var(--dur-2) var(--spring-soft), background-color var(--dur-1) var(--ease-out);
+}
+.switch-knob::after {
+  content: ""; position: absolute; inset: 0; background: var(--text-muted);
+  opacity: 0; transition: opacity var(--dur-press) var(--ease-out);
+}
+.switch.is-on .switch-knob::after { background: var(--blue-soft); }
+.switch:hover .switch-knob::after { opacity: 1; }
+.switch.is-on { background: var(--blue-dim); border-color: var(--blue-dim); }
+.switch.is-on .switch-knob { background: var(--blue); transform: translateX(16px); }
+
+/* ── The ghost word and the headlines ────────────────────────────────────── */
+
+.ghost {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  container-type: size;
+}
+.ghost-word {
+  font-family: var(--font-display); font-weight: 400; white-space: nowrap;
+  font-size: min(calc(94cqi / var(--fit, 6)), 56cqh); line-height: .8; letter-spacing: -.03em;
+  color: var(--ghost); translate: 0 -.1em;
+}
+.setup-body > .ghost { animation: fade-in var(--dur-5) var(--ease-in-out) backwards; }
+/* Behind a view with work on it (options, the open app, the thread) the word steps back further. */
+.ghost-word { transition: opacity var(--dur-5) var(--ease-in-out); }
+.setup:is([data-view="options"], [data-view="waiting"], [data-view="installing"]) .ghost-word { opacity: .4; }
+
+/* Display serif, one italic word in the muted tone (never a brighter one). */
+.greeting {
+  margin: 0; font-family: var(--font-display); font-weight: 400;
+  font-size: 56px; line-height: .95; letter-spacing: -.02em; color: var(--text-bright);
+}
+.greeting.is-small { font-size: 44px; line-height: 1; }
+.greeting em { font-style: italic; color: var(--text-muted); padding-right: .04em; }
+.greeting > .gw { display: inline-block; white-space: pre; }
+.view-title {
+  margin: 0; font-family: var(--font-display); font-weight: 400;
+  font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--text-bright);
+}
+.view-line { margin: 18px 0 0; max-width: 470px; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
+.view-error { margin: 10px 0 0; max-width: 470px; font-size: 13px; line-height: 18px; color: var(--red); }
+.view-actions { display: flex; gap: 8px; margin-top: 28px; }
+
+/* ── Views and how they change ───────────────────────────────────────────── */
+
+/* Left-aligned on one edge (72 px), a little above the middle of the window. */
+.view {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  padding: 0 72px 64px;
+}
+.view > :not(.ghost) { position: relative; }
+
+/* The first view comes in like the app's empty state; later ones like a chat switch: from the other
+   side, part after part, on the spring. Going back, they come from above. */
+.view { --view-dur: var(--dur-4); --view-ease: var(--ease-out); --reveal-rise: var(--rise-2); --reveal-blur: var(--blur-in); --after: 0s; }
+/* It starts once the old one is half way out, so the two never stand on top of each other. */
+.view.is-switched { --view-dur: var(--dur-switch-in); --view-ease: var(--spring); --reveal-rise: var(--rise); --after: calc(var(--dur-switch-out) / 2); }
+.view.is-switched.is-back { --reveal-rise: calc(-1 * var(--rise)); }
+.view > *, .opts > .opt, .greeting > .gw {
+  animation: var(--reveal) var(--view-dur) var(--view-ease) backwards;
+  animation-delay: calc(var(--after) + var(--i, 0) * var(--stagger-2));
+}
+.greeting > .gw { animation-delay: calc(var(--after) + var(--w, 0) * .5 * var(--stagger-2)); }
+/* Under the intro the welcome waits until the intro's serif line has gone. */
+.view.after-intro { --after: var(--dur-out-2); }
+.view > .greeting, .view > .opts { animation: none; }
+
+/* The view that is left: a copy of it, laid over the window while it lifts away, quick and on
+   --ease-in. Nothing inside it plays its own entrance again. */
+.view-out { position: fixed; z-index: 20; inset: auto; pointer-events: none; --out-y: calc(-1 * var(--rise-2)); animation: view-out var(--dur-switch-out) var(--ease-in) forwards; }
+.view-out.is-back { --out-y: var(--rise-2); }
+.view-out *, .view-out *::before, .view-out *::after { animation: none !important; }
+@keyframes view-out { to { opacity: 0; transform: translateY(var(--out-y)); filter: blur(var(--blur-out)); } }
+
+/* Leaving for good (the app opens, or the preview ends): everything lifts a little and fades. */
+.setup.is-leaving > * { animation: farewell var(--dur-out-3) var(--ease-in) forwards; pointer-events: none; }
+@keyframes farewell { to { opacity: 0; transform: translateY(calc(-1 * var(--rise-3))); } }
+
+/* ── Under the intro (SetupIntro.tsx) ────────────────────────────────────── */
+
+/* The brand waits for the flying lockup to land on it; the rest of the row, the footer and the
+   welcome hold, then come in as the intro hands over. The window controls stay usable throughout. */
+.intro-hold .setup-tag, .intro-hold .setup-foot { opacity: 0; }
+.intro-hold .setup-top .brand, .intro-reveal .setup-top .brand { opacity: 0; }
+.intro-hold .view > *, .intro-hold .opts > .opt, .intro-hold .greeting > .gw { animation-play-state: paused; }
+/* The preview tag joins once the brand has landed next to it. */
+.intro-reveal .setup-tag { animation: fade-in var(--dur-3) var(--ease-out) backwards; animation-delay: var(--intro-fly); }
+.intro-reveal .setup-foot { animation: fade-in var(--dur-3) var(--ease-out) backwards; animation-delay: calc(4 * var(--intro-app)); }
+
+/* ── Options ─────────────────────────────────────────────────────────────── */
+
+.opts { margin-top: 24px; width: min(100%, 500px); }
+.opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  min-height: 48px; padding: 10px 0; border-top: 1px solid var(--border);
+}
+.opt:last-child { border-bottom: 1px solid var(--border); }
+.opt-text { display: flex; flex-direction: column; min-width: 0; }
+.opt-label { font-size: 14px; line-height: 20px; color: var(--text); }
+.opt-path {
+  margin-top: 2px; font-family: var(--font-code); font-size: 12px; line-height: 18px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.opt-hint { font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.opt-error { font-size: 13px; line-height: 18px; color: var(--red); }
+
+/* ── The app is open: the one framed element, in brass ───────────────────── */
+
+.wait-card {
+  position: relative; width: min(100%, 460px); padding: 18px 20px 20px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+}
+/* Its brass frame is its rest state; one pass of light draws round the edge as it opens. */
+.wait-card::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--brass) 70%, transparent); border-radius: inherit;
+}
+.wait-edge { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: hidden; pointer-events: none; }
+.wait-edge rect {
+  fill: none; stroke: var(--brass); stroke-width: 2px; stroke-dasharray: 1; opacity: 0;
+  animation: edge-draw var(--dur-5) var(--ease-out) backwards; animation-delay: var(--dur-2);
+}
+.view-out .wait-edge rect { opacity: 0; }
+.wait-title { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text-bright); }
+/* A knot that waits on you (brass); while LocalCode closes it runs (blue) and breathes. */
+.wait-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--brass); transition: background-color var(--dur-2) var(--ease-out); }
+.is-closing .wait-knot { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.wait-text { margin: 6px 0 0 17px; font-size: 13.5px; line-height: 1.55; color: var(--text-muted); }
+.wait-error { margin: 8px 0 0 17px; font-size: 13px; line-height: 18px; color: var(--red); }
+.wait-actions { display: flex; gap: 8px; margin: 16px 0 0 17px; }
+
+/* ── The install, on its thread ──────────────────────────────────────────── */
+
+.steps { margin: 30px 0 0; padding: 0; list-style: none; width: min(100%, 470px); }
+.st { position: relative; display: grid; grid-template-columns: 13px minmax(0, 1fr); column-gap: 14px; padding-bottom: 14px; }
+.st:last-child { padding-bottom: 0; }
+/* The thread runs from under each knot to just above the next one's, so a check never sits on it.
+   Its quiet line is always there; the walked part grows down over it once a phase is done. */
+.st::before, .st-reach { content: ""; position: absolute; left: 6px; top: 18px; bottom: -5px; width: 1px; }
+.st::before { background: var(--text-ghost); }
+.st-reach { background: var(--text-dim); transform: scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-3) var(--spring); }
+.st.is-done .st-reach { transform: none; }
+.st:last-child::before, .st:last-child .st-reach { display: none; }
+
+/* The knot: hollow while it waits, blue and breathing while it runs (it lights once the thread has
+   grown halfway to it), a green check that draws itself once done, red if it failed. */
+.st-node { position: relative; width: 13px; height: 22px; color: var(--green); }
+.st-box {
+  position: absolute; left: 3px; top: 7px; width: 7px; height: 7px;
+  background: var(--bg); border: 1px solid var(--text-faint);
+  transition: opacity var(--dur-2) var(--ease-in-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.st.is-running .st-box {
+  background: var(--blue); border-color: var(--blue); transition-delay: calc(var(--dur-3) / 2);
+  animation: pulse var(--dur-pulse) var(--ease-wave) infinite; animation-delay: var(--dur-3);
+}
+.st.is-failed .st-box { background: var(--red); border-color: var(--red); }
+.st.is-done .st-box { opacity: 0; }
+.st-check { position: absolute; left: 0; top: 4px; opacity: 0; transition: opacity var(--dur-2) var(--ease-in-out); }
+.st-check path { stroke-dasharray: 1; }
+.st.is-done .st-check { opacity: 1; }
+.st.is-done .st-check path { animation: check-draw var(--dur-2) var(--ease-out) backwards; }
+
+.st-text { display: flex; flex-direction: column; min-width: 0; }
+.st-label { font-size: 14px; line-height: 22px; color: var(--text-dim); transition: color var(--dur-2) var(--ease-out); }
+.is-running .st-label, .is-failed .st-label { color: var(--text-bright); }
+.is-done .st-label { color: var(--text); }
+.st-detail {
+  min-height: 18px; font-size: 13px; line-height: 18px; color: var(--text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  animation: fade-in var(--dur-2) var(--ease-out) backwards;
+}
+.is-failed .st-detail { color: var(--red); white-space: normal; }
+/* The way out of a failure comes in under the thread. */
+.view-actions.is-late { margin-top: 26px; animation: rise-in var(--dur-3) var(--ease-out) backwards; }
+
+/* ── Winter (app.css): snow, a little snow on the logo, the greeting's greeting, a frost light ── */
+
+.snow { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+.logo-snow { display: none; }
+:root[data-theme="winter"] .logo-snow { display: inline; fill: rgb(var(--snow)); }
+:root[data-theme="winter"] body {
+  background:
+    radial-gradient(760px 300px at 72% -8%, rgb(124 196 255 / .075), transparent 62%),
+    radial-gradient(480px 220px at 8% -6%, rgb(243 198 108 / .035), transparent 60%),
+    var(--bg);
+}
+:root[data-theme="winter"] .view-welcome .greeting::before {
+  content: "Happy holidays";
+  display: block; margin-bottom: 18px;
+  font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--candle);
+  animation: fade-in var(--dur-4) var(--ease-out) backwards;
+}
+.intro-hold .greeting::before { animation-play-state: paused; }

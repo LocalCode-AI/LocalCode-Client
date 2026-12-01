@@ -1,0 +1,71 @@
+/* A chat on a branch of its own (git worktree): the switch in a new project chat, the branch
+   marker in the header with its menu, and the review of the branch's changes. */
+
+/* "Separate branch" under the examples of a new project chat; it comes in with the composer. */
+.empty > .empty-branch { --i: 5; }
+.empty-branch {
+  display: flex; align-items: center; gap: 10px; margin-top: 18px;
+  font-size: 13px; color: var(--text-muted);
+}
+.empty-branch .switch:disabled { opacity: .6; }
+.empty-branch-label { line-height: 20px; }
+
+/* The branch in the header: the code face, the size of the folder beside it, a violet knot (code). */
+.branch-anchor { display: inline-flex; flex-shrink: 1; min-width: 0; }
+.branch-badge {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 22px; padding: 0 8px 0 7px;
+  background: none; border: 0; border-radius: 6px;
+  font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-muted);
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.branch-badge:hover, .branch-badge[aria-expanded="true"] { background: var(--hover); color: var(--text-bright); }
+.branch-badge:active { transform: scale(.97); }
+.branch-knot { width: 6px; height: 6px; flex-shrink: 0; background: var(--code); }
+.branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The menu is the row menu's, under the badge and grown from its corner. */
+.branch-menu { min-width: 200px; }
+.row-menu button:disabled { opacity: .45; cursor: default; }
+.row-menu button:disabled:hover { background: none; color: var(--text); }
+
+/* The review: Ink, hanging under the header, one row per file that opens to its diff. */
+.branch-review {
+  position: fixed; z-index: 40; top: 52px; left: 50%;
+  width: min(820px, calc(100vw - 48px)); max-height: calc(100vh - 96px);
+  margin-left: calc(min(820px, calc(100vw - 48px)) / -2);
+  display: flex; flex-direction: column;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+  transform-origin: 50% 0;
+  animation: pop-in var(--dur-3) var(--spring) backwards;
+}
+.branch-review.is-leaving { animation: pop-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+.branch-review:focus-visible { outline: none; }
+.branch-review-head {
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--ink-edge);
+}
+.branch-review-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.branch-review-title .branch-knot { align-self: center; }
+.branch-review-title .branch-name { font-family: var(--font-code); font-size: 12.5px; color: var(--text-bright); }
+.branch-review-count { flex-shrink: 0; }
+.branch-plus { color: var(--green); }
+.branch-minus { color: var(--red); }
+.branch-review-body { overflow-y: auto; padding: 6px; }
+.branch-review-none { margin: 10px; font-size: 13px; color: var(--text-dim); }
+
+.branch-file + .branch-file { margin-top: 2px; }
+.branch-file-row {
+  width: 100%; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px 0 6px;
+  background: none; border: 0; border-radius: var(--radius-inline); text-align: left;
+  font-size: 13px; color: var(--text);
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.branch-file-row:hover { background: var(--hover); color: var(--text-bright); }
+.branch-file-row svg { flex-shrink: 0; color: var(--text-dim); transition: transform var(--dur-1) var(--ease-out); }
+.branch-file.is-open .branch-file-row svg { transform: rotate(90deg); }
+.branch-mark { width: 12px; flex-shrink: 0; font-family: var(--font-code); font-size: 11px; text-align: center; color: var(--text-dim); }
+.branch-mark.mark-added { color: var(--green); }
+.branch-mark.mark-deleted { color: var(--red); }
+.branch-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); font-size: 12.5px; }
+.branch-diff { margin: 4px 4px 8px 28px; max-height: 420px; background: var(--bg); }

@@ -12,9 +12,9 @@ export default defineConfig({
   build: { target: "es2022" },
   test: {
     // .mjs for tests that need Node's own modules: the project has no Node types for tsc.
-    include: ["test/**/*.test.ts", "test/**/*.test.mjs", "src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["test/**/*.test.ts", "test/**/*.test.mjs", "src/**/*.test.ts", "src/**/*.test.tsx", "installer/src/**/*.test.ts", "installer/src/**/*.test.tsx"],
     passWithNoTests: true,
     // motion.test.ts reads the stylesheets as text.
-    css: { include: [/src[\\/]styles[\\/].*\.css/] },
+    css: { include: [/src[\\/]styles[\\/].*\.css/, /installer[\\/]src[\\/].*\.css/] },
   },
 });

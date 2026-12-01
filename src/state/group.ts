@@ -5,6 +5,9 @@ export interface ChatGroup { key: string; name: string; title?: string; chats: C
 
 const folderName = (cwd: string) => cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || cwd;
 
+/** The project folder a chat belongs to: for a chat on a branch of its own, the one its worktree came from. */
+export const projectOf = (c: ChatSummary): string => c.worktree?.project ?? c.cwd;
+
 /** A chat's area. Older agents send no kind: their chats are all code chats. */
 export const chatKind = (c: ChatSummary): ChatKind => (c.kind === "chat" ? "chat" : "code");
 
@@ -24,8 +27,10 @@ export function groupChats(chats: ChatSummary[], openCwd?: string): ChatGroup[] 
   const map = new Map<string, ChatSummary[]>();
   // Inserting newest first means the Map's order is already newest group first.
   for (const c of newestFirst(chats)) {
-    const list = map.get(c.cwd);
-    if (list) list.push(c); else map.set(c.cwd, [c]);
+    // A chat on a branch of its own belongs to the project its worktree came from.
+    const folder = projectOf(c);
+    const list = map.get(folder);
+    if (list) list.push(c); else map.set(folder, [c]);
   }
   const groups = [...map].map(([cwd, list]) => ({ key: cwd, name: folderName(cwd), title: cwd, chats: list }));
   if (openCwd && !map.has(openCwd)) groups.unshift({ key: openCwd, name: folderName(openCwd), title: openCwd, chats: [] });

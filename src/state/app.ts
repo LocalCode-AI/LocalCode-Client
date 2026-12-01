@@ -3,15 +3,17 @@ import { AcpClient, AGENT_STOPPED } from "../acp/client";
 import { createTransport, onAppClosing, type Transport } from "../acp/transport";
 import type {
   AgentKind, AgentKindInfo, AvailableCommand, ChatKind, ChatMode, ChatSummary, ContentBlock, LocalcodeInfo, ModelList, NewSessionResult, PermissionOutcome, PromptResult, SettingsPayload,
+  RewindMode, RewindPreview, RewindResult,
 } from "../acp/types";
 import {
-  addNotice, addUser, applyUpdate, clearPermission, emptyChat, endTurn, requestPermission, type ChatState,
+  addNotice, addUser, applyUpdate, clearPermission, cutAtOwnTurn, emptyChat, endTurn, requestPermission, type ChatState,
 } from "./chat";
-import { chatArea, chatKind } from "./group";
+import { AGENT_NAMES, chatArea, chatKind } from "./group";
 import { PermissionResolvers } from "./permissions";
-import { setAreaValue } from "./ui";
+import { fillComposer, setAreaValue } from "./ui";
 import { loadDisplay } from "./display";
 import { initUpdates } from "./update";
+import { initNotifications, notifyEvent, type ChatInfo } from "./notify";
 
 export type Page = "chat" | "settings" | "skills" | "agents";
 export interface AgentStatus { running: boolean; error: string | null }
@@ -115,6 +117,7 @@ function deliveredTurn(p: unknown): void {
     edit(id, (s) => (s.running ? s : { ...s, running: true }));
   } else if (state === "end" && delivered.delete(id) && !ownTurns.has(id)) {
     settle(id);
+    notifyEvent({ kind: "done", chatId: id });
   }
 }
 
@@ -165,6 +168,7 @@ export async function start(): Promise<void> {
   c.onPermission((req) => new Promise<PermissionOutcome>((resolve) => {
     permissions.set(req.sessionId, resolve);
     edit(req.sessionId, (s) => requestPermission(s, req));
+    notifyEvent({ kind: "waiting", chatId: req.sessionId });
   }));
   transport.onStderr((l) => {
     console.warn("agent:", l);
@@ -180,6 +184,7 @@ export async function start(): Promise<void> {
     }
   });
   onAppClosing(cancelForClose);
+  void initNotifications({ info: notifyInfo, open: (id) => void openChat(id) });
   await connect(c);
   booted.value = true;
   // The app's own update (GitHub, src/state/update.ts), never the agent's npm check: the bundled
@@ -377,6 +382,15 @@ export async function openChat(id: string): Promise<void> {
   if (!loaded.has(id)) await loadChat(id);
 }
 
+/** Runs before a message goes out (a chat's first message may start its branch); a returned text stops it. */
+type BeforeSend = (id: string, text: string) => Promise<string | null>;
+const beforeSend: BeforeSend[] = [];
+
+/** Lets a state module act before each message goes out; what it returns stops the message and shows as an error. */
+export function onBeforeSend(fn: BeforeSend): void {
+  beforeSend.push(fn);
+}
+
 const STOP_TEXT: Record<string, string> = {
   max_tokens: "The turn stopped because the model ran out of tokens.",
   max_turn_requests: "The turn stopped after too many model requests.",
@@ -394,6 +408,11 @@ export async function send(text: string, attachments: ContentBlock[] = [], onSta
   if (!c) return false;
   if (!loaded.has(id)) await loadChat(id);
   if (!loaded.has(id) || chatState(id).value.running) return false;
+  for (const fn of beforeSend) {
+    const refused = await fn(id, text);
+    if (refused) { edit(id, (s) => addNotice(s, refused, "error")); return false; }
+  }
+  if (chatState(id).value.running) return false;
   edit(id, (s) => ({ ...addUser(s, text), running: true }));
   ownTurns.add(id);
   const firstItem = chatState(id).value.items.length;
@@ -409,6 +428,7 @@ export async function send(text: string, attachments: ContentBlock[] = [], onSta
   if (title) chats.value = chats.value.map((x) => (x.id === id && x.title === "New chat" ? { ...x, title } : x));
   try {
     const r = await c.request<PromptResult>("session/prompt", { sessionId: id, prompt: [{ type: "text", text }, ...attachments] });
+    if (r.stopReason !== "cancelled") notifyEvent({ kind: "done", chatId: id });
     if (r.stopReason !== "end_turn" && r.stopReason !== "cancelled") {
       edit(id, (s) => addNotice(s, STOP_TEXT[r.stopReason] ?? `The turn ended: ${r.stopReason}.`, "info"));
     }
@@ -483,10 +503,11 @@ export function cancel(): void {
   c.notify("session/cancel", { sessionId: id });
 }
 
-export function answerPermission(optionId: string): void {
+/** rejectHunks: hunks of the change the card left out (LocalCode writes only the others). */
+export function answerPermission(optionId: string, rejectHunks?: number[]): void {
   const id = activeId.value;
   if (!id) return;
-  permissions.resolve(id, { outcome: "selected", optionId });
+  permissions.resolve(id, { outcome: "selected", optionId, ...(rejectHunks?.length ? { rejectHunks } : {}) });
   edit(id, clearPermission);
 }
 
@@ -569,4 +590,57 @@ export async function renameChat(id: string, title: string): Promise<void> {
 export async function completeFiles(cwd: string, query: string): Promise<string[]> {
   if (!client || !agentStatus.value.running) return [];
   try { return await client.request<string[]>("_localcode/fs/complete", { cwd, query }); } catch { return []; }
+}
+
+/** What a notification may name for a chat: its title, and the agent in a chat with another agent. */
+function notifyInfo(id: string): ChatInfo {
+  const chat = chats.value.find((x) => x.id === id);
+  return { title: chat?.title ?? "", ...(chat?.agent ? { agent: AGENT_NAMES[chat.agent] ?? chat.agent } : {}) };
+}
+
+// ── Rewind ───────────────────────────────────────────────────────────────────
+
+/** What going back to before your message number `turn` would do to the files; a sentence when the agent refuses. */
+export async function previewRewind(id: string, turn: number): Promise<RewindPreview | string> {
+  const c = ready(id);
+  if (!c) return agentStatus.value.error ?? "The agent is not running.";
+  try {
+    return await c.request<RewindPreview>("_localcode/rewind", { sessionId: id, turn, mode: "all", dryRun: true });
+  } catch (e) {
+    return errText(e);
+  }
+}
+
+/**
+ * Back to before your message number `turn` (`ownTurn`): the chat (that message and everything
+ * after it go, and it comes back to the composer with its files), the files, or both.
+ * `overwrite`: files changed since the agent did go back too, once the user was shown them.
+ * `until`: the view's leaving turns; the chat is cut once they are gone. Resolves the agent's
+ * result, or a sentence when it refused (nothing changed then).
+ */
+export async function rewindTo(id: string, turn: number, mode: RewindMode, overwrite: boolean, until?: Promise<unknown>): Promise<RewindResult | string> {
+  if (chatState(id).value.running) return "Stop the running task first.";
+  const c = ready(id);
+  if (!c) return agentStatus.value.error ?? "The agent is not running.";
+  let r: RewindResult;
+  try {
+    r = await c.request<RewindResult>("_localcode/rewind", { sessionId: id, turn, mode, overwrite });
+  } catch (e) {
+    return errText(e);
+  }
+  if (mode !== "files") {
+    await until;
+    const before = chatState(id).value.items;
+    let n = 0;
+    const user = before.find((it): it is Extract<typeof it, { type: "user" }> => it.type === "user" && it.from === undefined && n++ === turn);
+    const files = user ? sentAttachments(id, user.id) : [];
+    edit(id, (s) => cutAtOwnTurn(s, turn));
+    // Item ids are positions: the ones that went may come again for new messages.
+    const kept = new Set(chatState(id).value.items.map((it) => it.id));
+    const sent = sentFiles.get(id);
+    if (sent) for (const key of [...sent.keys()]) if (!kept.has(key)) sent.delete(key);
+    fillComposer(id, user?.text ?? r.text, files);
+    chats.value = chats.value.map((x) => (x.id === id ? { ...x, updatedAt: Date.now() } : x));
+  }
+  return r;
 }

@@ -31,6 +31,20 @@
 .user-from { margin-bottom: 4px; font-family: var(--font-code); font-size: 11px; line-height: 16px; letter-spacing: .04em; color: var(--text-muted); }
 /* Your message comes up from the composer. */
 .turn.is-live .user { animation: send-in var(--dur-3) var(--spring) backwards; }
+/* Its action sits beside the bubble, at its foot, and shows on hover or focus: Rewind to here. */
+.user-row { align-self: stretch; display: flex; justify-content: flex-end; align-items: flex-end; gap: 4px; }
+.user-row .user-text { max-width: 80%; }
+.user-actions { flex-shrink: 0; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
+.user:hover .user-actions, .user-actions:focus-within, .user-actions.is-open { opacity: 1; }
+/* Not while a turn runs: going back waits for it, like Retry. */
+.column.is-running .user-actions { display: none; }
+
+/* The rewind question, in the row menu's material: what happens to the files, then the ways back. */
+.rewind-menu { max-width: 320px; }
+.rewind-menu .row-menu-ask { padding: 0 10px; white-space: normal; }
+.rewind-note { margin: 0 0 4px; padding: 0 10px; font-size: 12px; line-height: 18px; color: var(--text-dim); }
+.rewind-warn { color: var(--text-muted); }
+.rewind-warn .mono { font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
 
 /* ── The thread ──────────────────────────────────────────────────────────── */
 /* Each step draws its own piece of the line so the ends can be shaped. */
@@ -142,6 +156,7 @@ button.tool-row:hover { color: var(--text-muted); }
 .turn-retry { padding: 6px 0 0 12px; }
 /* Nothing to retry while a turn runs (a class on the column, so finished turns do not re-render). */
 .column.is-running .retry-button, .column.is-running .turn-retry { display: none; }
+.column.is-following .retry-button, .column.is-following .turn-retry { display: none; }
 
 .step-notice { padding-top: 4px; padding-bottom: 4px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
 .step-notice.notice-error { color: var(--red); }
@@ -185,6 +200,48 @@ button.tool-row:hover { color: var(--text-muted); }
 .permission-reason { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
 .permission-diff, .permission .tool-output { margin-top: 12px; }
 .permission-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* A change in several hunks (HunkDiff): each hunk hangs off a knot at the well's edge, filled in
+   brass while it is taken (the card's colour: part of your answer), hollow when it is left out.
+   Its line runs down the hunk's changed rows; a hunk left out steps back, its changes struck
+   through. Rows are 1.6em (the diff's line height); --at is the context rows above the change. */
+.hunk-diff .diff-line { padding-left: 22px; }
+.hunk-diff .diff-gap { padding-left: calc(12.5ch + 22px); }
+.diff-hunk { position: relative; }
+.diff-hunk::before {
+  content: ""; position: absolute; left: 11px; width: 1px; pointer-events: none;
+  top: calc(var(--at) * 1.6em + .8em); height: calc((var(--rows) - 1) * 1.6em);
+  background: color-mix(in srgb, var(--brass) 45%, transparent);
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.diff-hunk.is-off::before { opacity: 0; }
+.hunk-toggle {
+  position: absolute; left: 3px; top: calc(var(--at) * 1.6em); z-index: 1;
+  width: 17px; height: 1.6em; padding: 0; border: 0; background: none; cursor: pointer;
+  display: grid; place-items: center;
+}
+.hunk-toggle:disabled { cursor: default; }
+.hunk-toggle:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; border-radius: 3px; }
+.hunk-knot {
+  position: relative; width: 7px; height: 7px; background: var(--bg); border: 1px solid var(--brass);
+  transition: border-color var(--dur-press) var(--ease-out);
+}
+/* The fill shrinks into the knot when it is left out, and grows back when taken. */
+.hunk-knot::after {
+  content: ""; position: absolute; inset: -1px; background: var(--brass);
+  transition: transform var(--dur-2) var(--spring-soft), opacity var(--dur-1) var(--ease-out);
+}
+.diff-hunk.is-off .hunk-knot { border-color: var(--text-faint); }
+.diff-hunk.is-off .hunk-knot::after { transform: scale(0); opacity: 0; }
+.hunk-toggle:hover:not(:disabled) .hunk-knot { border-color: var(--text-bright); }
+.diff-hunk .diff-line { transition: opacity var(--dur-2) var(--ease-out); }
+.diff-hunk.is-off .diff-line { opacity: .45; }
+.diff-hunk.is-off :is(.diff-add, .diff-del) .diff-text {
+  text-decoration: line-through; text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.permission-count { margin-left: auto; align-self: center; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.permission-actions button:disabled { opacity: .45; pointer-events: none; }
 
 /* ── Empty states ────────────────────────────────────────────────────────── */
 
@@ -270,3 +327,54 @@ button.tool-row:hover { color: var(--text-muted); }
   --reveal-rise: var(--rise); --reveal-blur: var(--blur-out);
   animation: var(--reveal) var(--dur-4) var(--ease-out) backwards; animation-delay: var(--word-delay);
 }
+
+/* ── The to-do list: a card of ink on the thread ─────────────────────────── */
+
+/* Its row reads like a step's; the count sits at the right in the micro face. The step's knot stays
+   quiet: the entry in progress breathes inside the card, and the "Working" row says the turn goes on. */
+.plan-count { flex-shrink: 0; }
+/* Embedded ink (no shadow): the thread's other bodies sit in it too. */
+.plan {
+  margin: 2px 0 10px; padding: 7px 14px 7px 12px; list-style: none;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline); box-shadow: var(--ink-light);
+}
+/* A new list comes in from the thread's side with its row. */
+.turn.is-live .thread > .step[data-grow] > .plan {
+  animation: step-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-3) / 2 - var(--grow-elapsed));
+}
+/* One grid row per entry, so an entry the agent adds grows in from 0fr (no height animates). */
+.plan-entry { position: relative; display: grid; grid-template-rows: 1fr; }
+.turn.is-live .plan-entry.is-new { animation: rows-fade-in var(--dur-3) var(--spring) backwards; }
+.plan-clip { min-height: 0; overflow: hidden; }
+/* The entries' own thread: from under each knot to just above the next one's, so a check (which
+   has no fill to hide it) never sits on the line. */
+.plan-entry::before { content: ""; position: absolute; left: 6px; top: 17px; bottom: -8px; width: 1px; background: var(--text-ghost); }
+.plan-entry:last-child::before { display: none; }
+.plan-row { display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; }
+
+/* The entry's knot: hollow while open, blue while it runs, a green check once done. The three
+   states lie on top of each other and cross-fade. */
+.plan-node { position: relative; flex-shrink: 0; width: 13px; height: 20px; color: var(--green); }
+.plan-box {
+  position: absolute; left: 3px; top: 6px; width: 7px; height: 7px;
+  background: var(--ink); border: 1px solid var(--text-faint);
+  transition: opacity var(--dur-2) var(--ease-in-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.plan-check { position: absolute; left: 0; top: 3px; opacity: 0; transition: opacity var(--dur-2) var(--ease-in-out); }
+.plan-check path { stroke-dasharray: 1; }
+.is-in-progress .plan-box { background: var(--blue); border-color: var(--blue); }
+/* Like a running knot, it breathes only while its turn runs. */
+.turn.is-live .plan-entry.is-in-progress .plan-box { animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.is-completed .plan-box { opacity: 0; }
+.is-completed .plan-check { opacity: 1; }
+/* A step that gets done while you watch: its check draws itself, once. */
+.turn.is-live .plan-entry.is-moved.is-completed .plan-check path { animation: check-draw var(--dur-2) var(--ease-out) backwards; }
+
+/* The entry in progress is the brightest line; done ones step back. */
+.plan-text {
+  flex: 1; min-width: 0; font-size: 13.5px; line-height: 20px; color: var(--text); overflow-wrap: anywhere;
+  transition: color var(--dur-2) var(--ease-out);
+}
+.is-in-progress .plan-text { color: var(--text-bright); }
+.is-completed .plan-text { color: var(--text-dim); }
