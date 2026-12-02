@@ -1,18 +1,19 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { snow, theme } from "../state/theme";
+import { snowing } from "../state/theme";
 import { motionOff } from "./motion";
 import { flakeCount, makeWorld, PILE_STEP, setLedge, shake, step, whirl, type World } from "./snowfall";
 
-// The Winter theme's snow (simulation in snowfall.ts): one canvas over the app that never takes a
-// click. It runs only in Winter with snowfall on and motion allowed, pauses while the window is
-// hidden, and draws at half the rate and with half the flakes where the CPU draws everything.
+// The Winter theme's snow (simulation in snowfall.ts), and that of your own themes with snowfall on:
+// one canvas over the app that never takes a click. It runs only with snowfall on and motion
+// allowed, pauses while the window is hidden, and draws at half the rate and with half the flakes
+// where the CPU draws everything.
 
 /** How often the message box is looked up again (it moves with the window and the sidebar). */
 const LEDGE_MS = 400;
 
 export function Snow(): JSX.Element | null {
-  if (theme.value !== "winter" || !snow.value) return null;
+  if (!snowing.value) return null;
   return <SnowCanvas />;
 }
 

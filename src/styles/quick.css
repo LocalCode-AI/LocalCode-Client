@@ -1,0 +1,90 @@
+/* Quick entry (quick.html, src/quick/): one ink panel floating in a clear window, like the palette
+   but on its own. On Windows the window is clear and the panel draws its own shadow, so the page
+   leaves room for it around the panel; elsewhere (WebKit) the window is the panel. */
+
+:root.quick-page body, :root.quick-page[data-theme] body { background: transparent; }
+/* Where the window is the panel, its ground is the ink. */
+:root.quick-page.platform-webkit body { background: var(--ink); }
+
+.quick { padding: 12px 20px 28px; }
+.platform-webkit .quick { padding: 0; }
+
+.quick-panel {
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+  overflow: hidden; transform-origin: 50% 0;
+  /* It drops in like the palette: a little from above, a little smaller, settling on the spring. */
+  animation: palette-in var(--dur-3) var(--spring) backwards;
+}
+.platform-webkit .quick-panel { border: 0; border-radius: 0; box-shadow: none; }
+/* It goes quicker than it came, back up the way it dropped. */
+.quick.is-leaving .quick-panel { --pop-y: -6px; animation: pop-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+
+/* Then its parts: the line first, then what is under it. */
+.quick-ask > *, .quick-foot { animation: fade-in var(--dur-3) var(--ease-out) backwards; animation-delay: var(--dur-press); }
+.quick-foot { animation-delay: calc(var(--dur-press) + var(--stagger-2)); }
+
+/* ── The line ────────────────────────────────────────────────────────────── */
+
+.quick-ask { position: relative; display: flex; align-items: flex-start; gap: 10px; min-height: 56px; padding: 12px 12px 12px 18px; }
+
+/* The thread's first knot: what the window's chat is doing, in the accents' meanings. */
+.quick-knot {
+  flex-shrink: 0; width: 7px; height: 7px; margin-top: 12px; background: var(--text-faint);
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.quick-knot.is-running { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.quick-knot.is-waiting { background: var(--brass); }
+.quick-knot.is-done { background: var(--green); }
+.quick-knot.is-failed { background: var(--red); }
+
+.quick-field {
+  flex: 1; min-width: 0; min-height: 32px; max-height: 132px; padding: 4px 0; resize: none; overflow-y: auto;
+  border: 0; background: none; color: var(--text-bright); font-size: 15px; line-height: 24px;
+}
+.quick-field::placeholder { color: var(--text-dim); }
+.quick-field:focus-visible { outline: none; }
+
+.quick-place { flex-shrink: 0; max-width: 200px; margin-top: 2px; }
+.quick-place-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.quick-place-fixed { flex-shrink: 0; max-width: 200px; margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* The places list sits in the panel's ink, like the palette's results. */
+.quick-places { border-top: 1px solid var(--ink-edge); max-height: 220px; }
+.quick-places .picker-item { animation: rise-in var(--dur-3) var(--ease-out) backwards; animation-delay: calc(min(var(--n, 0), 7) * var(--stagger-item)); }
+
+.quick-pictures { display: flex; gap: 8px; margin: 0; padding: 0 18px 12px 35px; list-style: none; }
+.quick-picture { position: relative; animation: pop-in var(--dur-2) var(--spring) backwards; }
+.quick-picture img { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-inline); box-shadow: inset 0 0 0 1px var(--ink-edge); }
+.quick-picture .icon-button { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; background: var(--panel); color: var(--text-muted); }
+
+.quick-note { margin: 0; padding: 0 18px 12px 35px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+
+/* ── The answer, on the thread ───────────────────────────────────────────── */
+
+.quick-turns {
+  position: relative; max-height: 440px; overflow-y: auto; padding: 4px 20px 14px 35px;
+  border-top: 1px solid var(--ink-edge);
+}
+.quick-turn { position: relative; padding-top: 10px; animation: rise-in var(--dur-3) var(--ease-out) backwards; }
+/* Each question is a knot on the thread that runs down from the line's knot. */
+.quick-turn::before { content: ""; position: absolute; left: -14px; top: 0; bottom: 0; width: 1px; background: var(--text-ghost); }
+.quick-q { position: relative; margin: 0 0 6px; font-size: 13px; line-height: 20px; color: var(--text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.quick-q::before { content: ""; position: absolute; left: -17px; top: 7px; width: 7px; height: 7px; background: var(--text-faint); }
+.quick-a { font-size: 14px; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+.quick-a > :first-child { margin-top: 0; }
+.quick-a > :last-child { margin-bottom: 0; }
+
+.quick-status { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-family: var(--font-code); font-size: 12px; line-height: 20px; color: var(--text-dim); }
+.quick-status.is-running { animation: fade-in var(--dur-2) var(--ease-out) backwards; }
+.quick-status.is-waiting { color: var(--brass); }
+.quick-status.is-failed { font-family: var(--font-ui); font-size: 13px; color: var(--red); }
+
+/* ── The foot ────────────────────────────────────────────────────────────── */
+
+.quick-foot { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px 6px 12px; border-top: 1px solid var(--ink-edge); }
+.quick-gap { flex: 1; }
+.quick-hint { padding: 0 6px; }
+.quick-foot kbd { margin-left: 6px; color: var(--text-dim); }
+.quick-open { display: inline-flex; align-items: center; }
+.quick-status .text-button { font-family: var(--font-ui); }

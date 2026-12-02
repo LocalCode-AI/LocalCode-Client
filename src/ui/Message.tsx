@@ -6,6 +6,7 @@ import { page } from "../state/app";
 import { showNote } from "../state/ui";
 import type { Item } from "../state/chat";
 import { copyText } from "./actions";
+import { commandKey } from "../keys";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import { Collapse, Swap } from "./motion";
@@ -15,14 +16,34 @@ import type { AssistantItem } from "./turns";
 export const UserMessage = memo(UserMessageImpl);
 export const AssistantStep = memo(AssistantStepImpl);
 export const NoticeLine = memo(NoticeLineImpl);
+export const SteerStep = memo(SteerStepImpl);
 
-/** `onRewind`: your message in a LocalCode chat, which can go back to before it ("Rewind to here"). */
-function UserMessageImpl({ item, onRewind, asking }: {
+/** Your message sent into the running turn: a knot of yours on its thread, where the model got it. */
+function SteerStepImpl({ item }: { item: Extract<Item, { type: "steer" }> }): JSX.Element {
+  return (
+    <div class="step step-steer">
+      <span class="knot" aria-hidden="true" />
+      <div class="steer-row">
+        <span class="steer-label micro">You, steering</span>
+        <div class="steer-text">{item.text}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * `onRewind`: your message in a LocalCode chat, which can go back to before it ("Rewind to here").
+ * `onFork`: the chat up to it and its answer can be copied into a new chat ("Fork from here").
+ */
+function UserMessageImpl({ item, onRewind, asking, onFork }: {
   item: Extract<Item, { type: "user" }>; onRewind?: (itemId: string, button: HTMLElement) => void; asking?: boolean;
+  onFork?: (itemId: string, button: HTMLElement, beside: boolean) => void;
 }): JSX.Element {
   return (
-    <div class="user">
+    <div class="user" data-item={item.id}>
       {item.from !== undefined ? <span class="user-from">{item.from ? `From ${item.from}` : "From another agent"}</span> : null}
+      {/* A step the chat's goal sent on its own (GoalBar.tsx): marked, so it never reads as yours. */}
+      {item.goal ? <span class="user-from user-goal">Goal</span> : null}
       {onRewind ? (
         <div class="user-row">
           <div class={`user-actions${asking ? " is-open" : ""}`}>
@@ -33,6 +54,14 @@ function UserMessageImpl({ item, onRewind, asking }: {
             >
               <Icon name="rewind" />
             </button>
+            {onFork ? (
+              <button
+                type="button" class="icon-button fork-button" aria-label="Fork from here" title="Fork from here: a new chat up to this message"
+                onClick={(e) => onFork(item.id, e.currentTarget, commandKey(e))}
+              >
+                <Icon name="fork" />
+              </button>
+            ) : null}
           </div>
           <div class="user-text">{item.text}</div>
         </div>
@@ -53,7 +82,7 @@ function AssistantStepImpl({ item, answer, live, onRetry }: {
   const hasText = item.text.trim() !== "";
   if (!hasText && !item.thought) return null;
   return (
-    <div class={`step step-text${answer ? " step-answer" : ""}`}>
+    <div class={`step step-text${answer ? " step-answer" : ""}`} data-item={item.id}>
       {item.thought ? <Thinking text={item.thought} live={live && !hasText} /> : null}
       {hasText ? <Markdown text={item.text} streaming={live} words={words} /> : null}
       {answer && !live ? <AnswerActions text={item.text} onRetry={onRetry} /> : null}

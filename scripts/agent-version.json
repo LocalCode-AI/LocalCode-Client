@@ -8,6 +8,6 @@
   },
   "cli": {
     "repo": "LocalCode-AI/LocalCode",
-    "ref": "localcode-agent-v0.13.0"
+    "ref": "localcode-agent-v0.14.1"
   }
 }

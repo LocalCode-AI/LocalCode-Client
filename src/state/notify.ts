@@ -6,7 +6,8 @@ import { signal } from "@preact/signals";
 // notification, and a click brings the window forward (src-tauri/src/notify.rs) and opens the chat.
 // The switch is kept in this window, like the theme.
 
-export type NotifyKind = "done" | "waiting";
+/** failed: a run of an automation ended with an error (src/state/automations.ts). */
+export type NotifyKind = "done" | "waiting" | "failed";
 export interface NotifyEvent { kind: NotifyKind; chatId: string }
 /** What a notification may say about a chat: its title, and the agent for a chat with another agent. */
 export interface ChatInfo { title: string; agent?: string }
@@ -61,17 +62,20 @@ export function compose(events: NotifyEvent[], info: (chatId: string) => ChatInf
   for (const e of events) { last.delete(e.chatId); last.set(e.chatId, e.kind); }
   const all = [...last];
   const waiting = all.filter(([, k]) => k === "waiting").map(([id]) => id);
-  const done = all.filter(([, k]) => k === "done").map(([id]) => id);
-  const chatId = waiting[0] ?? done[done.length - 1];
+  // A failed run is a finished one that went wrong: counted with the done, and named first.
+  const failed = all.filter(([, k]) => k === "failed").map(([id]) => id);
+  const done = all.filter(([, k]) => k !== "waiting").map(([id]) => id);
+  const chatId = waiting[0] ?? failed[0] ?? done[done.length - 1];
   let body: string;
   if (all.length === 1) {
     const c = info(chatId);
     const title = clean(c.title);
-    body = done.length ? `Done in ${title}`
+    body = failed.length ? `Stopped with an error in ${title}`
+      : done.length ? `Done in ${title}`
       : c.agent ? `${c.agent} is waiting for your answer in ${title}`
       : `${title} is waiting for your answer`;
   } else if (!waiting.length) {
-    body = `Done in ${chats(done.length)}`;
+    body = failed.length ? `Done in ${chats(done.length)}, ${failed.length} with an error` : `Done in ${chats(done.length)}`;
   } else if (!done.length) {
     body = `${chats(waiting.length)} are waiting for your answer`;
   } else {

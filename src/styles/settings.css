@@ -327,3 +327,24 @@
 .mcp-name { flex-shrink: 0; max-width: 30%; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-meta { flex-shrink: 0; max-width: 30%; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-reason { flex-basis: 100%; padding: 0 0 6px 15px; font-size: 13px; line-height: 18px; color: var(--red); overflow-wrap: anywhere; }
+
+/* Ready-made servers (the browser) under the list: name, what it gives the agent, "Add browser". The button
+   only opens what it would run: the exact command in the code colour, who makes it, what it needs, then
+   "Add and start". Nothing is added before that; the panel unfolds on the shared Collapse. */
+.mcp-templates { margin-top: 10px; }
+.mcp-template { flex-wrap: wrap; }
+.mcp-template .mcp-name { color: var(--text-muted); }
+.mcp-template-text { flex: 1; min-width: 0; font-size: 13px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-template > .collapse { flex-basis: 100%; }
+.mcp-confirm { display: grid; justify-items: start; gap: 8px; padding: 6px 0 12px; }
+.mcp-confirm-label { font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); }
+.mcp-command {
+  max-width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-inline);
+  font-family: var(--font-code); font-size: 12.5px; line-height: 18px; color: var(--code); overflow-wrap: anywhere; user-select: text;
+}
+.mcp-confirm-note { margin: 0; max-width: 560px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.mcp-confirm-actions { display: flex; gap: 8px; margin-top: 2px; }
+
+/* Settings > Desktop > Quick entry: the shortcut field while it listens for keys. */
+.quick-record kbd { color: var(--text); }
+.quick-record.is-recording { border-color: var(--blue-dim); color: var(--blue); }

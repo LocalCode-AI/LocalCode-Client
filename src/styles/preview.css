@@ -1,0 +1,99 @@
+/* ── The preview at the window's right edge (Preview.tsx, state/preview.ts) ─────────────────── */
+
+/* A third column beside the chats, as wide as its edge was dragged; the chats keep at least 380 px.
+   With less room it lies over the chats instead (is-cover) and keeps its own width. */
+.app.has-preview { grid-template-columns: min(var(--sidebar-w, 248px), 45vw) minmax(0, 1fr) var(--preview-w, 480px); }
+.app.no-sidebar.has-preview { grid-template-columns: minmax(0, 1fr) var(--preview-w, 480px); }
+.app.preview-cover { position: relative; }
+
+/* Only the panel's top row keeps room for the window's buttons now; the chats' headers give it back. */
+.chrome-custom :is(.has-preview, .preview-cover) .chat-head { padding-right: 12px; }
+
+.preview {
+  /* Above the falling snow (app.css .snow, 35), as the terminal is: the page shown is not decorated. */
+  position: relative; z-index: 36; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: var(--bg); border-left: 1px solid var(--border);
+  /* It comes in from the edge it lives at, and goes back there a little quicker. */
+  animation: preview-in var(--dur-3) var(--spring) backwards;
+}
+.preview.is-leaving { animation: preview-out var(--dur-out-3) var(--ease-in) forwards; pointer-events: none; }
+.preview.is-cover { position: absolute; top: 0; right: 0; bottom: 0; left: min(var(--sidebar-w, 248px), 45vw); z-index: 36; border-left: 0; }
+.no-sidebar .preview.is-cover { left: 0; }
+@keyframes preview-in { from { opacity: 0; transform: translateX(var(--rise)); } }
+@keyframes preview-out { to { opacity: 0; transform: translateX(var(--rise-2)); } }
+
+/* The top row: the panel's name and Close, the window's buttons to its right; it drags the window. */
+.preview-head { height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; }
+.chrome-custom .preview-head { padding-right: 146px; }
+.preview-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-bright); white-space: nowrap; }
+
+/* Back, on, reload, the address, the size and the system browser. */
+.preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 10px 10px; flex-shrink: 0; }
+.preview-bar .icon-button:disabled { color: var(--text-faint); background: none; cursor: default; }
+.preview-address { flex: 1; min-width: 96px; margin: 0 4px; border-radius: var(--radius-inline); }
+.preview-address input {
+  width: 100%; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-inline);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  font-family: var(--font-code); font-size: 12px; color: var(--text); text-overflow: ellipsis;
+}
+.preview-address input::placeholder { color: var(--text-dim); }
+.preview-address input:focus-visible { outline: none; }
+.preview-address:has(input:focus-visible) { outline: 1px solid var(--blue); outline-offset: 2px; }
+.preview-address input[readonly] { color: var(--text-muted); }
+.preview-address.is-wrong input { box-shadow: inset 0 0 0 1px var(--red); }
+.preview-size { font-size: 12px; }
+.preview-problem { flex-basis: 100%; margin: 6px 4px 0; font-size: 12px; line-height: 18px; color: var(--red); animation: rise-in var(--dur-2) var(--spring) backwards; }
+
+/* A quiet line between the bar and the page: why it does not show, or that its command ended. */
+.preview-note { flex-shrink: 0; margin: 0 16px 10px; font-size: 12px; line-height: 18px; color: var(--text-dim); animation: rise-in var(--dur-2) var(--spring) backwards; }
+.preview-note.is-error { color: var(--red); }
+
+/* The page. Wide fills the stage edge to edge; a phone or a tablet keeps its width, stands in the
+   middle in the ink material and scales down when the panel is narrower. */
+.preview-stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; overflow: hidden; border-top: 1px solid var(--border); }
+.preview-stage.is-phone, .preview-stage.is-tablet { padding: 16px; }
+.preview-device { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.is-phone > .preview-device, .is-tablet > .preview-device { flex: none; align-self: flex-start; }
+.preview-screen { flex: 1; min-width: 0; min-height: 0; transform-origin: top center; }
+.is-phone .preview-screen, .is-tablet .preview-screen {
+  flex: none; border-radius: var(--radius-float); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ink-edge), var(--ink-shadow);
+}
+.preview-frame { display: block; width: 100%; height: 100%; border: 0; }
+/* The page fades in once it is there; the frame itself never moves. */
+.preview-device { animation: fade-in var(--dur-3) var(--ease-out) backwards; }
+
+/* Markdown, drawn by the app in its own reading measure. */
+.preview-stage.is-doc { overflow-y: auto; justify-content: flex-start; }
+.preview-doc { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 28px 48px; font-size: 14px; animation: rise-in var(--dur-3) var(--spring) backwards; }
+
+/* Nothing to show yet: the panel's ghost word, a line and the dev servers that run. */
+.preview-empty { padding: 24px 20px 48px; }
+.preview-empty .empty-line { max-width: 340px; text-wrap: balance; }
+.preview-empty .example { font-family: var(--font-code); font-size: 13px; }
+
+/* The panel's left edge: like the sidebar's, the border lights up under the pointer and while dragged. */
+.preview-edge { position: absolute; top: 0; bottom: 0; left: -1px; width: 1px; z-index: 3; outline: none; touch-action: none; }
+.preview-edge::before { content: ""; position: absolute; inset: 0; background: transparent; transition: background-color var(--dur-press) var(--ease-out); }
+.preview-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; cursor: col-resize; }
+.preview-edge:hover::before { background: var(--text-ghost); }
+.preview-edge.is-dragging::before, .preview-edge:focus-visible::before { background: var(--blue); }
+/* While the edge is dragged the frame gives the pointer back to the window. */
+:root.is-resizing .preview-frame { pointer-events: none; }
+
+/* "Open preview" beside a background command that serves a page (JobsBar.tsx). */
+.job-line:has(.job-preview) .job-chip { max-width: none; flex: 0 1 auto; }
+.job-preview { flex-shrink: 0; height: 24px; margin-left: 2px; padding: 0 8px 0 6px; font-size: 12px; }
+.job-preview .icon { color: var(--blue); }
+
+/* "Open in preview" on a step that wrote or read a page, a picture or Markdown (ToolRow.tsx). It
+   lies over the step's check at the row's end; the two cross-fade on hover and keyboard focus. */
+.step-preview { position: absolute; top: 2px; right: -4px; width: 24px; height: 24px; opacity: 0; transition: opacity var(--dur-2) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.step-text + .step-tool > .step-preview { top: 6px; }
+.step-tool.has-preview > .tool-row .status-mark { transition: opacity var(--dur-2) var(--ease-out); }
+.step-tool.has-preview:hover > .step-preview, .step-preview:focus-visible { opacity: 1; }
+.step-tool.has-preview:hover > .tool-row .status-mark, .step-tool.has-preview:has(> .step-preview:focus-visible) > .tool-row .status-mark { opacity: 0; }
+@media (hover: none) {
+  .step-preview { opacity: 1; }
+  .step-tool.has-preview > .tool-row .status-mark { opacity: 0; }
+}

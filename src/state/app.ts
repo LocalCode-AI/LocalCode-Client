@@ -2,7 +2,7 @@ import { signal, type Signal } from "@preact/signals";
 import { AcpClient, AGENT_STOPPED } from "../acp/client";
 import { createTransport, onAppClosing, type Transport } from "../acp/transport";
 import type {
-  AgentKind, AgentKindInfo, AvailableCommand, ChatKind, ChatMode, ChatSummary, ContentBlock, LocalcodeInfo, ModelList, NewSessionResult, PermissionOutcome, PromptResult, SettingsPayload,
+  AgentKind, AgentKindInfo, AvailableCommand, ChatKind, ChatMode, ChatSummary, ConfigOption, ContentBlock, LocalcodeInfo, ModelList, NewSessionResult, PermissionOutcome, PromptResult, SettingsPayload,
   RewindMode, RewindPreview, RewindResult,
 } from "../acp/types";
 import {
@@ -15,7 +15,7 @@ import { loadDisplay } from "./display";
 import { initUpdates } from "./update";
 import { initNotifications, notifyEvent, type ChatInfo } from "./notify";
 
-export type Page = "chat" | "settings" | "skills" | "agents";
+export type Page = "chat" | "settings" | "skills" | "agents" | "overview" | "automations" | "usage";
 export interface AgentStatus { running: boolean; error: string | null }
 
 export const chats = signal<ChatSummary[]>([]);
@@ -187,6 +187,7 @@ export async function start(): Promise<void> {
   void initNotifications({ info: notifyInfo, open: (id) => void openChat(id) });
   await connect(c);
   booted.value = true;
+  reopenAfterReload();
   // The app's own update (GitHub, src/state/update.ts), never the agent's npm check: the bundled
   // agent updates with the app. Off when the update check setting is; unknown counts as on.
   void loadDisplay();
@@ -194,6 +195,24 @@ export async function start(): Promise<void> {
     autoCheck: settings.value?.settings.find((s) => s.id === "updateCheck")?.on !== false,
     // A failed update restart brought the window back with the agent stopped.
     recover: () => void restartAgent(),
+  });
+}
+
+const OPEN_CHAT = "localcode.openChat";
+
+/**
+ * A reload of the page (not a new start of the app) comes back to the chat that was open. The id
+ * lives in sessionStorage, which a reload keeps and a new window does not.
+ */
+function reopenAfterReload(): void {
+  let id: string | null = null;
+  try { id = sessionStorage.getItem(OPEN_CHAT); } catch { /* nothing to come back to */ }
+  if (id && !activeId.value && chats.value.some((x) => x.id === id)) void openChat(id);
+  activeId.subscribe((v) => {
+    try {
+      if (v) sessionStorage.setItem(OPEN_CHAT, v);
+      else sessionStorage.removeItem(OPEN_CHAT);
+    } catch { /* a reload opens no chat */ }
   });
 }
 
@@ -300,6 +319,7 @@ export async function refresh(): Promise<void> {
       c.request<AgentKindInfo[]>("_localcode/agents/kinds").catch(() => [] as AgentKindInfo[]),
     ]);
     chats.value = list;
+    adoptRunning(list);
     agentKinds.value = Array.isArray(kinds) ? kinds : [];
     settings.value = st;
     models.value = ml ?? noModels();
@@ -311,8 +331,9 @@ export async function refresh(): Promise<void> {
 /**
  * A project chat in `cwd`, or without one a quick chat: no folder, no file or shell access. With
  * `agent`, a chat in `cwd` with that agent (Claude Code, Codex, ...), which LocalCode passes on.
+ * `open` false keeps the window where it is (a chat the quick entry window asks in).
  */
-export async function newChat(cwd?: string, agent?: AgentKind): Promise<string | null> {
+export async function newChat(cwd?: string, agent?: AgentKind, open = true): Promise<string | null> {
   const c = ready();
   if (!c) return null;
   const kind: ChatKind = cwd ? "code" : "chat";
@@ -322,10 +343,13 @@ export async function newChat(cwd?: string, agent?: AgentKind): Promise<string |
       : cwd
         ? { cwd, mcpServers: [] }
         : { mcpServers: [], _meta: { localcode: { kind } } });
-    chatState(r.sessionId).value = emptyChat(r.modes.currentModeId);
+    // Its thinking switch: in the answer, or in an update that may have come before it.
+    const configOptions = r.configOptions ?? chatState(r.sessionId).value.configOptions;
+    chatState(r.sessionId).value = { ...emptyChat(r.modes.currentModeId), ...(configOptions ? { configOptions } : {}) };
     loaded.add(r.sessionId);
     const summary: ChatSummary = { id: r.sessionId, title: "New chat", cwd: cwd ?? "", mode: r.modes.currentModeId, kind, updatedAt: Date.now(), ...(agent ? { agent } : {}) };
     chats.value = [summary, ...chats.value];
+    if (!open) return r.sessionId;
     setAreaValue(chatArea(summary));
     activeId.value = r.sessionId;
     page.value = "chat";
@@ -373,6 +397,22 @@ export function reloadOnOpen(id: string): void {
   loaded.delete(id);
 }
 
+/**
+ * A chat the agent made itself (a coordinator's thread, src/state/threads.ts): its updates arrive live
+ * from its start, so it counts as loaded (opening it does not replay it), and the list has it at once.
+ */
+export function adoptChat(summary: ChatSummary): void {
+  chatState(summary.id);
+  loaded.add(summary.id);
+  if (!chats.value.some((c) => c.id === summary.id)) chats.value = [summary, ...chats.value];
+}
+
+/** Loads chat `id` unless the agent knows it already: a chat beside the open one shows without being opened. */
+export function ensureLoaded(id: string): Promise<void> {
+  if (loaded.has(id) || !client || !agentStatus.value.running) return Promise.resolve();
+  return loadChat(id);
+}
+
 /** Opens a chat in its own area, wherever it was picked (the palette, a link). */
 export async function openChat(id: string): Promise<void> {
   const summary = chats.value.find((x) => x.id === id);
@@ -402,7 +442,11 @@ const STOP_TEXT: Record<string, string> = {
  * composer keeps its draft when it is not; resolves false when the message never went out.
  */
 export async function send(text: string, attachments: ContentBlock[] = [], onStart?: () => void): Promise<boolean> {
-  const id = activeId.value;
+  return sendIn(activeId.value, text, attachments, onStart);
+}
+
+/** Sends a message in chat `id`, open or not (the quick entry window's chat), as `send` does. */
+export async function sendIn(id: string | null, text: string, attachments: ContentBlock[] = [], onStart?: () => void): Promise<boolean> {
   if (!id || chatState(id).value.running) return false;
   const c = ready(id);
   if (!c) return false;
@@ -447,6 +491,33 @@ export async function send(text: string, attachments: ContentBlock[] = [], onSta
   return true;
 }
 
+/**
+ * Sends a message in chat `id` while its turn runs: the agent queues it and starts it once the turn
+ * ends; its message shows in the chat then (state/queue.ts shows it waiting until that moment). A
+ * stop leaves it waiting, paused. If nothing runs any more, it goes out as a plain message. `onStart`
+ * runs once it is on its way; resolves false when it never went out.
+ */
+export async function queueSend(id: string, text: string, attachments: ContentBlock[] = [], onStart?: () => void): Promise<boolean> {
+  if (!chatState(id).value.running) return id === activeId.value ? send(text, attachments, onStart) : false;
+  const c = ready(id);
+  if (!c || !loaded.has(id)) return false;
+  onStart?.();
+  try {
+    const r = await c.request<PromptResult>("session/prompt", { sessionId: id, prompt: [{ type: "text", text }, ...attachments] });
+    // Its turn's end (`_localcode/turn`) said it was done; only a stop reason worth a word is added here.
+    if (r.stopReason !== "end_turn" && r.stopReason !== "cancelled") {
+      edit(id, (s) => addNotice(s, STOP_TEXT[r.stopReason] ?? `The turn ended: ${r.stopReason}.`, "info"));
+    }
+  } catch (e) {
+    if (agentStatus.value.running) edit(id, (s) => addNotice(s, errText(e), "error"));
+  } finally {
+    // It ran as a turn of its own (its end settled the chat), or never ran: only settle when nothing else runs.
+    if (!delivered.has(id) && !ownTurns.has(id)) settle(id);
+    void refreshChats();
+  }
+  return true;
+}
+
 const TITLE_MAX = 60;
 
 /** The title the agent will give a chat after this first message: cut at a word when one ends late enough, like the core. */
@@ -468,13 +539,26 @@ export function noteInActiveChat(text: string, tone: "info" | "error" = "info"):
   if (id) edit(id, (s) => addNotice(s, text, tone));
 }
 
+/**
+ * Turns this page did not start but the agent runs (the page reloaded while they ran): they show as
+ * running, Stop cancels them, and their end comes as `_localcode/turn` end, as a delivered turn's.
+ */
+function adoptRunning(list: ChatSummary[]): void {
+  for (const x of list) {
+    if (!x.running || ownTurns.has(x.id) || chatState(x.id).value.running) continue;
+    delivered.add(x.id);
+    edit(x.id, (s) => ({ ...s, running: true }));
+  }
+}
+
 /** Picks up titles the agent gave chats after their first prompt; keeps chats it has not listed yet. */
-async function refreshChats(): Promise<void> {
+export async function refreshChats(): Promise<void> {
   if (!client || !agentStatus.value.running) return;
   try {
     const list = await client.request<ChatSummary[]>("_localcode/chats/list");
     const known = new Set(list.map((x) => x.id));
     chats.value = [...list, ...chats.value.filter((x) => !known.has(x.id))];
+    adoptRunning(list);
   } catch { /* the sidebar keeps what it has */ }
 }
 
@@ -493,7 +577,11 @@ export async function cancelForClose(): Promise<void> {
 }
 
 export function cancel(): void {
-  const id = activeId.value;
+  cancelIn(activeId.value);
+}
+
+/** Stops chat `id`'s turn, open or not (the quick entry window's Stop). */
+export function cancelIn(id: string | null): void {
   if (!id) return;
   const c = ready(id);
   if (!c) return;
@@ -501,6 +589,18 @@ export function cancel(): void {
   permissions.resolve(id, { outcome: "cancelled" });
   edit(id, clearPermission);
   c.notify("session/cancel", { sessionId: id });
+}
+
+/**
+ * Answers chat `id`'s open question from outside its chat (the overview): the whole step, and only
+ * with one of the options it offered; anything else answers nothing. True when it was answered.
+ */
+export function answerPermissionIn(id: string, optionId: string): boolean {
+  const p = chatStates.get(id)?.value.permission;
+  if (!p || !p.options.some((o) => o.optionId === optionId)) return false;
+  permissions.resolve(id, { outcome: "selected", optionId });
+  edit(id, clearPermission);
+  return true;
 }
 
 /** rejectHunks: hunks of the change the card left out (LocalCode writes only the others). */
@@ -517,6 +617,21 @@ export async function setMode(mode: ChatMode): Promise<void> {
   const c = ready(id);
   if (!c) return;
   try { await c.request("session/set_mode", { sessionId: id, modeId: mode }); } catch (e) {
+    edit(id, (s) => addNotice(s, errText(e), "error"));
+  }
+}
+
+/**
+ * One of chat `id`'s config options (thinking on or off). Beside other chats each column sets its
+ * own chat's, so the id comes from the column, not from the open chat.
+ */
+export async function setConfigOption(id: string, configId: string, value: string): Promise<void> {
+  const c = ready(id);
+  if (!c) return;
+  try {
+    const r = await c.request<{ configOptions?: ConfigOption[] }>("session/set_config_option", { sessionId: id, configId, value });
+    if (Array.isArray(r?.configOptions)) edit(id, (s) => ({ ...s, configOptions: r.configOptions }));
+  } catch (e) {
     edit(id, (s) => addNotice(s, errText(e), "error"));
   }
 }

@@ -78,7 +78,8 @@ describe("MCP servers in settings", () => {
     expect(row.querySelector(".set-label")!.textContent).toBe("MCP servers");
     expect(row.querySelector(".set-hint")!.textContent).toBe("Programs that give the agent more tools, set in the config file or .mcp.json");
     expect(row.querySelector(".set-control .set-value")!.textContent).toBe("1 of 6 connected");
-    expect(calls).toEqual([{ method: "_localcode/mcp/list", params: { cwd: "C:\\work\\app" } }]);
+    // The list, and the ready-made servers that can be added under it.
+    expect(calls).toEqual([{ method: "_localcode/mcp/list", params: { cwd: "C:\\work\\app" } }, { method: "_localcode/mcp/templates", params: {} }]);
     expect(items().map((li) => li.querySelector(".mcp-name")!.textContent)).toEqual(["github", "db", "web", "notes", "repo", "other"]);
 
     const knot = (name: string) => item(name).querySelector(".mcp-knot")!;

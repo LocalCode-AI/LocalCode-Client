@@ -3,6 +3,7 @@
 //   GET  /events   server-sent events: line, stderr, exit
 //   POST /send     body = one line for the agent's stdin
 //   POST /restart  stop the agent and start a new one
+//   /term/*        the terminal panel's shells, on pipes (dev-bridge-term.mjs)
 // Usage: LOCALCODE_AGENT_JS=../../LocalCode/dist/localcode.js node scripts/dev-bridge.mjs [--port 7345] [--origin URL]...
 // --origin replaces the allowed page origins (default: the Vite dev server).
 
@@ -10,6 +11,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
+import { handleTerm, stopTerminals } from "./dev-bridge-term.mjs";
 
 const argv = process.argv.slice(2);
 const portFlag = argv.indexOf("--port");
@@ -135,6 +137,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // The terminal panel's shells (dev-bridge-term.mjs).
+  if (await handleTerm(req, res, url, readBody)) return;
+
   if (req.method === "GET" && url.pathname === "/events") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
     res.write(": connected\n\n");
@@ -175,6 +180,7 @@ server.listen(port, "127.0.0.1", () => {
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, () => {
     stop();
+    stopTerminals();
     server.close();
     for (const res of clients) res.end();
     // Give the agent its grace period, then leave whatever is left.

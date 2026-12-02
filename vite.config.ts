@@ -9,7 +9,11 @@ export default defineConfig({
   plugins: [preact()],
   clearScreen: false,
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // The app, and the quick entry window's own small page (src-tauri/src/quick.rs).
+    rollupOptions: { input: { main: "index.html", quick: "quick.html" } },
+  },
   test: {
     // .mjs for tests that need Node's own modules: the project has no Node types for tsc.
     include: ["test/**/*.test.ts", "test/**/*.test.mjs", "src/**/*.test.ts", "src/**/*.test.tsx", "installer/src/**/*.test.ts", "installer/src/**/*.test.tsx"],

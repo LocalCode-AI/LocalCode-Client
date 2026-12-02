@@ -23,6 +23,7 @@ const PAYLOAD = {
     s("animations", "Interface", "animations", { hint: "Fades, glows and smooth scrolling" }),
     s("mouse", "Interface", "mouse"),
     s("bell", "Interface", "bell", { hint: "Ring the terminal bell" }),
+    s("theme", "Interface", "theme", { kind: "choice", choices: ["dark", "light", "contrast"], value: "dark", raw: "dark", hint: "Colours of the terminal" }),
   ],
 };
 
@@ -108,7 +109,9 @@ describe("the settings dialog", () => {
     // The app's own look comes first; of the agent's settings only the desktop ones show.
     const rows = $$("[data-setting]").map((r) => r.dataset.setting);
     expect(rows[0]).toBe("theme");
-    expect(rows.filter((id) => id !== "theme" && id !== "snow")).toEqual(["animations"]);
+    // The terminal's theme setting too: the app has its own themes (Appearance).
+    expect(rows.filter((id) => id !== "theme" && id !== "snow" && id !== "customThemes")).toEqual(["animations"]);
+    expect(rows.filter((id) => id === "theme")).toHaveLength(1);
   });
 
   it("keeps the controls working: a toggle saves through the agent", async () => {

@@ -1,0 +1,119 @@
+/* A coordinator's threads (ThreadBoard.tsx): one card of ink at the end of its conversation, with a
+   knot per thread on a small thread of its own, like the to-do list. Blue knots work and breathe,
+   brass ones wait for you, a green check is done, red failed, hollow faint ones wait in line. While
+   the coordinator's plan waits for you, the card holds the plan to change and start. */
+
+.tb {
+  margin: 20px 0 8px; padding: 10px 14px 12px 12px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-float); box-shadow: var(--ink-light);
+  animation: page-in var(--dur-3) var(--spring) backwards;
+}
+
+.tb-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+/* The card's own knot: what the threads need from you, at a glance. */
+.tb-knot { width: 7px; height: 7px; margin: 0 3px; flex-shrink: 0; background: var(--text-faint); transition: background-color var(--dur-2) var(--ease-out); }
+.tb.is-running .tb-knot { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.tb.is-proposed .tb-knot, .tb.is-paused .tb-knot, .tb:has(.tb-entry.is-waiting) .tb-knot { background: var(--brass); animation: none; }
+.tb.is-done .tb-knot { background: var(--green); }
+.tb-name { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--text-bright); }
+.tb-name .icon { color: var(--text-dim); }
+.tb-count { flex: 1; min-width: 0; }
+.tb-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.tb-stop { color: var(--text-muted); }
+.tb-stop:hover { color: var(--text-bright); }
+.tb-goal { margin: 0 0 6px 21px; font-size: 13px; line-height: 20px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── The threads ─────────────────────────────────────────────────────────── */
+
+.tb-list { list-style: none; margin: 0; padding: 0; }
+/* One grid row per thread, so one that starts while you watch grows in from 0fr. */
+.tb-entry { position: relative; display: grid; grid-template-rows: 1fr; }
+.tb-entry.is-new { animation: rows-fade-in var(--dur-3) var(--spring) backwards; }
+.tb-clip { min-height: 0; overflow: hidden; }
+/* The threads' own line: from under each knot to just above the next one's. */
+.tb-entry::before { content: ""; position: absolute; left: 6px; top: 21px; bottom: -7px; width: 1px; background: var(--text-ghost); }
+.tb-entry:last-child::before { display: none; }
+.tb-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+
+/* The knot: hollow while queued, filled while it works or waits, a check once done. */
+.tb-node { position: relative; flex-shrink: 0; width: 13px; height: 20px; color: var(--green); }
+.tb-box {
+  position: absolute; left: 3px; top: 6px; width: 7px; height: 7px;
+  background: var(--ink); border: 1px solid var(--text-faint);
+  transition: opacity var(--dur-2) var(--ease-in-out), background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.tb-node .icon { position: absolute; left: 0; top: 4px; opacity: 0; transition: opacity var(--dur-2) var(--ease-in-out); }
+.tb-entry:is(.is-running, .is-starting) .tb-box { background: var(--blue); border-color: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.tb-entry.is-waiting .tb-box { background: var(--brass); border-color: var(--brass); }
+.tb-entry.is-failed .tb-box { background: var(--red); border-color: var(--red); }
+.tb-entry:is(.is-cancelled, .is-stopped) .tb-box { background: var(--text-faint); }
+.tb-entry.is-done .tb-box { opacity: 0; }
+.tb-entry.is-done .tb-node .icon { opacity: 1; }
+
+.tb-index { width: 14px; flex-shrink: 0; text-align: right; color: var(--text-faint); }
+.tb-title {
+  flex: 1; min-width: 0; height: 26px; padding: 0 6px; margin-left: -2px;
+  background: none; border: 0; border-radius: 6px; text-align: left;
+  font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.tb-title:hover:not(:disabled) { color: var(--text-bright); background: var(--hover); }
+.tb-title:disabled { color: var(--text-dim); cursor: default; }
+.tb-entry:is(.is-done, .is-cancelled, .is-stopped) .tb-title:not(:hover) { color: var(--text-muted); }
+.tb-agent { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px; color: var(--text-muted); }
+.tb-outcome { flex-shrink: 0; }
+.tb-status { flex-shrink: 0; min-width: 88px; text-align: right; }
+.tb-status:is(.is-running, .is-starting) { color: var(--blue); }
+.tb-status.is-waiting { color: var(--brass); }
+.tb-status.is-failed { color: var(--red); }
+.tb-status.is-done { color: var(--green); }
+
+/* Stop a thread in one click; it shows on hover and focus, and always on touch. */
+.tb-quick { width: 24px; height: 24px; flex-shrink: 0; opacity: 0; transition: opacity var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.tb-row:hover .tb-quick, .tb-quick:focus-visible { opacity: 1; }
+@media (hover: none) { .tb-quick { opacity: 1; } }
+
+/* Its latest step while it works, the first line of its report once done, why it failed. */
+.tb-detail {
+  margin: -4px 0 4px 43px; font-family: var(--font-code); font-size: 12px; line-height: 18px; color: var(--text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tb-detail.is-failed { color: var(--red); }
+.tb-foot { margin: 8px 0 0 21px; }
+
+/* ── The plan, to change and start ───────────────────────────────────────── */
+
+.tb-plan { margin: 2px 0 0; }
+.tb-plan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.tb-plan-row { display: flex; align-items: flex-start; gap: 8px; animation: rise-in var(--dur-3) var(--spring) backwards; }
+.tb-plan-row .tb-index { padding-top: 7px; }
+.tb-plan-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tb-plan-line { display: flex; align-items: center; gap: 6px; }
+.tb-input {
+  width: 100%; min-width: 0; padding: 5px 9px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  font: inherit; font-size: 13px; line-height: 20px; color: var(--text-bright);
+  transition: border-color var(--dur-press) var(--ease-out);
+}
+.tb-input::placeholder { color: var(--text-dim); }
+.tb-input:focus-visible { outline: none; border-color: var(--blue); }
+.tb-plan-title { flex: 1; }
+.tb-plan-task { resize: vertical; min-height: 52px; color: var(--text); }
+.tb-select {
+  height: 32px; padding: 0 6px; flex-shrink: 0;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  font: inherit; font-size: 12.5px; color: var(--text);
+}
+.tb-plan-hint { margin: 0; }
+.tb-add { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0 20px; }
+.tb-plan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0 0 22px; }
+.tb-plan-note { margin-left: auto; }
+
+/* ── In the sidebar: a coordinator's threads right under it ─────────────── */
+
+/* Indented, each hanging off a short line from the coordinator's row: the thread look, small. */
+.side-item.is-thread > .side-row { padding-left: 26px; }
+.side-item.is-thread::before {
+  content: ""; position: absolute; left: 14px; top: -4px; height: 20px; width: 7px; pointer-events: none;
+  border-left: 1px solid var(--text-ghost); border-bottom: 1px solid var(--text-ghost);
+}

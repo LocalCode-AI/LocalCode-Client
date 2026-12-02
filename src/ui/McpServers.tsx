@@ -1,9 +1,12 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { McpServerView } from "../acp/types";
+import type { McpServerView, McpTemplateView } from "../acp/types";
 import { activeId, chats } from "../state/app";
 import { chatKind } from "../state/group";
-import { loadMcp, mcpError, mcpKnot, mcpMeta, mcpOn, mcpServers, mcpSummary, setMcpEnabled, watchMcp } from "../state/mcp";
+import {
+  addMcpTemplate, loadMcp, loadMcpTemplates, mcpError, mcpKnot, mcpMeta, mcpOn, mcpServers, mcpSummary, mcpTemplates, setMcpEnabled, watchMcp,
+} from "../state/mcp";
+import { Collapse } from "./motion";
 
 // Settings > Integrations > MCP servers: the agent's MCP servers for the open folder, listed like
 // the trusted folders, each with a knot for its state, its tools and a switch.
@@ -53,6 +56,65 @@ function McpItem({ s, cwd, refuse }: { s: McpServerView; cwd: string | null; ref
   );
 }
 
+/** A part of the note ending in one full stop; its first word kept as written (npx, a command). */
+const sentence = (t: string) => (t ? `${t.trim().replace(/[.\s]+$/, "")}.` : "");
+
+/**
+ * A ready-made server: its name, what it gives the agent, and "Add <name>". That button only opens
+ * what it would run (the exact command, who makes it, what it needs); "Add and start" adds it.
+ */
+function McpTemplateItem({ t, cwd }: { t: McpTemplateView; cwd: string | null }): JSX.Element {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const panel = `mcp-add-${t.id}`;
+  const add = async () => {
+    if (busy) return;
+    setBusy(true);
+    const refused = await addMcpTemplate(cwd, t.id);
+    setBusy(false);
+    setError(refused);
+    if (!refused) setAsking(false);
+  };
+  return (
+    <li class="mcp-template">
+      <span class="mcp-name">{t.title}</span>
+      <span class="mcp-template-text" title={t.description}>{t.description}</span>
+      <button
+        type="button" class="button-quiet" aria-expanded={asking} aria-controls={panel}
+        onClick={() => { setAsking(!asking); setError(null); }}
+      >
+        Add {t.id}
+      </button>
+      <Collapse open={asking} id={panel}>
+        <div class="mcp-confirm" role="group" aria-label={`Add ${t.id}: what it runs`}>
+          <span class="mcp-confirm-label">Runs on this computer</span>
+          <code class="mcp-command">{t.command}</code>
+          <p class="mcp-confirm-note">
+            {sentence(t.license)} Needs {t.needs.replace(/[.\s]+$/, "")}. {sentence(t.firstStart)} Each of its tools asks you before it runs.
+          </p>
+          <div class="mcp-confirm-actions">
+            <button type="button" class="button-primary" disabled={busy} onClick={() => void add()}>Add and start</button>
+            <button type="button" class="button-quiet" onClick={() => setAsking(false)}>Cancel</button>
+          </div>
+          {error ? <p class="set-error" role="alert">{error}</p> : null}
+        </div>
+      </Collapse>
+    </li>
+  );
+}
+
+/** The ready-made servers not added yet, under the list. */
+function McpTemplates({ cwd }: { cwd: string | null }): JSX.Element | null {
+  const list = (mcpTemplates.value ?? []).filter((t) => !t.added);
+  if (!list.length) return null;
+  return (
+    <ul class="set-list mcp-templates" aria-label="Ready-made MCP servers">
+      {list.map((t) => <McpTemplateItem key={t.id} t={t} cwd={cwd} />)}
+    </ul>
+  );
+}
+
 /** Below the row, over its full width: every server of the user and of the open folder. */
 export function McpList(): JSX.Element | null {
   const cwd = openFolder();
@@ -60,13 +122,19 @@ export function McpList(): JSX.Element | null {
   useEffect(() => {
     watchMcp(cwd);
     void loadMcp(cwd);
+    void loadMcpTemplates();
     return () => watchMcp(undefined);
   }, [cwd]);
   const list = mcpServers.value;
   if (mcpError.value && !list) return <p class="set-list-none" role="status">{mcpError.value}</p>;
   if (!list) return null;
   if (!list.length) {
-    return <p class="set-list-none">No MCP servers yet. Add them under "mcpServers" in config.json, or in .mcp.json of a trusted project.</p>;
+    return (
+      <>
+        <p class="set-list-none">No MCP servers yet. Add them under "mcpServers" in config.json, or in .mcp.json of a trusted project.</p>
+        <McpTemplates cwd={cwd} />
+      </>
+    );
   }
   return (
     <>
@@ -74,6 +142,7 @@ export function McpList(): JSX.Element | null {
         {list.map((s) => <McpItem key={`${s.scope}-${s.name}`} s={s} cwd={cwd} refuse={setRefusal} />)}
       </ul>
       {refusal ? <p class="set-list-none set-error" role="alert">{refusal}</p> : null}
+      <McpTemplates cwd={cwd} />
     </>
   );
 }

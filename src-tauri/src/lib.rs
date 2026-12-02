@@ -1,7 +1,11 @@
 mod agent;
 mod display;
 mod notify;
+mod quick;
+mod terminal;
+mod themes;
 mod tour;
+mod tray;
 mod update;
 
 use std::io::Write;
@@ -20,25 +24,39 @@ use tauri_plugin_window_state::StateFlags;
 pub fn run() {
     // The update preview (LOCALCODE_DEMO_UPDATE) keeps the installed app's window place as it is.
     let demo = update::demo();
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First of all plugins: a second start shows this app's window (or, with --quit, quits it)
+    // and ends at once (src/tray.rs).
+    #[cfg(desktop)]
+    let builder = match tray::single_instance(demo.is_some(), std::env::var_os("LOCALCODE_HOME").as_deref()) {
+        true => builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| tray::second_start(app, args))),
+        false => builder,
+    };
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init());
     let builder = match demo {
         Some(_) => builder,
-        None => builder.plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).build()),
+        None => builder.plugin(
+            // The quick entry window places itself where the pointer is, never where it was last.
+            tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).with_denylist(&[quick::LABEL]).build(),
+        ),
     };
     let app = builder
         .manage(update::DemoMode(demo))
         .manage(agent::Agent::default())
         .manage(Closing::default())
         .manage(update::Updates::default())
+        .manage(terminal::Terminals::default())
         .invoke_handler(tauri::generate_handler![
             agent::agent_send,
             agent::agent_restart,
             agent::agent_status,
             closing_ready,
             save_markdown,
+            themes::save_theme,
+            themes::open_theme,
             update::update_check,
             update::update_download,
             update::update_restart,
@@ -46,12 +64,37 @@ pub fn run() {
             update::update_demo_restart,
             display::display_get,
             display::display_set,
-            app_restart
+            app_restart,
+            quick::quick_get,
+            quick::quick_set,
+            quick::quick_show,
+            quick::quick_hide,
+            quick::quick_fit,
+            quick::quick_hand_over,
+            tray::tray_get,
+            tray::tray_set,
+            tray::app_quit,
+            terminal::term_open,
+            terminal::term_write,
+            terminal::term_resize,
+            terminal::term_close,
+            terminal::term_list,
+            terminal::term_attach
         ])
         .setup(|app| {
+            // `--quit` with no LocalCode running (one that runs got it and this start ended already).
+            if tray::wants_quit(&std::env::args().collect::<Vec<_>>()) {
+                std::process::exit(0);
+            }
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             notify::init(app.handle());
+            // Quick entry: its system-wide shortcut and the tray (src/quick.rs).
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(quick::plugin())?;
+                quick::init(app.handle())?;
+            }
             // The window comes from tauri.conf.json ("create": false), built here
             // so its browser flags can depend on LOCALCODE_GPU.
             let mut config = app.config().app.windows.first().cloned().ok_or("tauri.conf.json has no window")?;
@@ -77,9 +120,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            // The quick entry window only hides; it never closes the app.
+            _ if window.label() == quick::LABEL => quick::on_window_event(window, event),
+            // Its X and Alt+F4 hide it in the tray, or quit with the tray turned off (src/tray.rs).
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                close(window.app_handle(), Then::Exit);
+                tray::close_requested(window);
             }
             WindowEvent::Focused(true) => set_memory_target(window, false),
             // Minimize and restore both arrive as a resize.
@@ -96,7 +142,14 @@ pub fn run() {
             api.prevent_exit();
             close(app, Then::Exit);
         }
-        RunEvent::Exit => app.state::<agent::Agent>().stop(),
+        // macOS: a click on the Dock icon brings the hidden window back.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => tray::show_main(app),
+        RunEvent::Exit => {
+            // The terminals' shells and all they started end with the app.
+            terminal::close_all(app);
+            app.state::<agent::Agent>().stop();
+        }
         _ => {}
     });
 }
@@ -143,6 +196,7 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, then: Then) {
     thread::spawn(move || {
         // A webview that does not answer (hung, or no agent) only costs this wait.
         let _ = cancels_sent.recv_timeout(CANCEL_WAIT);
+        terminal::close_all(&app);
         app.state::<agent::Agent>().stop();
         match then {
             Then::Exit => app.exit(0),
@@ -164,7 +218,7 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, then: Then) {
 /// agent and says why.
 fn reopen<R: Runtime>(app: &AppHandle<R>, reason: String) {
     *app.state::<Closing>().0.lock().unwrap() = None;
-    for window in app.webview_windows().values() {
+    for window in app.webview_windows().values().filter(|w| w.label() != quick::LABEL) {
         let _ = window.show();
         let _ = window.set_focus();
     }
@@ -275,7 +329,7 @@ fn in_background(window: &tauri::Window) -> bool {
 /// While minimized or hidden WebView2 may give memory back (it trims caches and
 /// working set); back to normal when the window is shown or focused again.
 #[cfg(windows)]
-fn set_memory_target(window: &tauri::Window, low: bool) {
+pub(crate) fn set_memory_target(window: &tauri::Window, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     };
@@ -298,7 +352,7 @@ fn set_memory_target(window: &tauri::Window, low: bool) {
 }
 
 #[cfg(not(windows))]
-fn set_memory_target(_window: &tauri::Window, _low: bool) {}
+pub(crate) fn set_memory_target(_window: &tauri::Window, _low: bool) {}
 
 #[cfg(test)]
 mod tests {

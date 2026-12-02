@@ -6,6 +6,7 @@ import type { Item } from "../state/chat";
 import { Diff } from "./Diff";
 import { HunkDiff } from "./HunkDiff";
 import { Roll } from "./motion";
+import { useShownChat } from "./shownChat";
 
 type ToolItem = Extract<Item, { type: "tool" }>;
 
@@ -53,7 +54,8 @@ export function mayTakeFocus(el: Element | null): boolean {
 
 /** The one framed element: the agent waits for a yes or no on this step. */
 export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
-  const id = activeId.value;
+  // Its own chat's question: beside other chats that need not be the open one.
+  const id = useShownChat();
   const pending = id ? chatState(id).value.permission : undefined;
   const question = pending?.toolCallId === item.id ? pending : undefined;
   const live = question?.options ?? [];
@@ -93,7 +95,8 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
   // The caret goes to Allow, so Enter is that button's own press; a dangerous step's card takes it
   // instead, so only a click or a deliberate move to Allow answers (see mayTakeFocus for when).
   useEffect(() => {
-    if (!question || !mayTakeFocus(document.activeElement)) return;
+    // A question in a chat beside the open one waits for a click; it never pulls the focus away.
+    if (!question || id !== activeId.peek() || !mayTakeFocus(document.activeElement)) return;
     (dangerous ? card.current : allowButton.current)?.focus({ preventScroll: true });
   }, [question]);
 
@@ -106,6 +109,8 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       const inCard = Boolean(card.current?.contains(document.activeElement));
+      // Keys from the page answer the open chat's question, not one in a chat beside it.
+      if (!inCard && id !== activeId.peek()) return;
       if (e.key === " ") {
         // Space only ever presses a focused card button (Allow on a dangerous card only once the
         // user moved there, since the card never puts the focus on it); not held, not early.
@@ -149,6 +154,8 @@ export function Permission({ item }: { item: ToolItem }): JSX.Element | null {
     >
       {/* One pass of light round the edge as the card opens (permission-edge in chat.css). */}
       <svg class="permission-edge" aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx={EDGE_RADIUS} pathLength={1} /></svg>
+      {/* A subagent's step: it asks here, in the same chat, and says so. */}
+      {item.parent && item.subagent ? <p class="permission-from micro">Asked by the {item.subagent} subagent</p> : null}
       <p class="permission-title">{item.title}</p>
       {item.reason ? <p class="permission-reason">{item.reason}</p> : null}
       {hunks ? (

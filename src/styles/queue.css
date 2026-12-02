@@ -1,0 +1,72 @@
+/* Messages while the agent works. Queued ones wait above the composer as quiet cards of inline ink,
+   each with a hollow knot: a message not on the thread yet. A steer on its way has a blue knot that
+   breathes until the model has it; then it sits on the thread as your knot. A stop pauses the
+   queue, with a brass knot (it waits on you) and Resume. Same insets as the composer. */
+
+.queue-wrap { flex-shrink: 0; width: 100%; max-width: 808px; margin: 0 auto; padding: 0 36px; }
+.queue { display: flex; flex-direction: column; padding-bottom: 6px; }
+
+.queue-paused {
+  display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 2px 6px 0 13px;
+  font-size: 13px; line-height: 20px; color: var(--text-muted);
+}
+.queue-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--brass); }
+.queue-paused-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.queued {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; margin-top: 4px; padding: 5px 6px 5px 12px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline); box-shadow: var(--ink-light);
+  font-size: 13px; line-height: 20px; color: var(--text);
+  transition: border-color var(--dur-press) var(--ease-out);
+}
+.queued.is-editing { align-items: flex-start; border-color: var(--blue-dim); }
+.queued-knot { width: 7px; height: 7px; flex-shrink: 0; box-shadow: inset 0 0 0 1px var(--text-dim); }
+.queued.is-editing .queued-knot { margin-top: 7px; }
+.queued.is-steer .queued-knot { background: var(--blue); box-shadow: none; animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.queued-label { flex-shrink: 0; }
+.queued.is-steer .queued-label { color: var(--blue); }
+.queued-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued-when { flex-shrink: 0; padding-right: 6px; }
+
+/* Edit and remove show on hover and focus, and always on touch. */
+.queued-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; opacity: 0; transition: opacity var(--dur-press) var(--ease-out); }
+.queued:hover .queued-actions, .queued:focus-within .queued-actions { opacity: 1; }
+@media (hover: none) { .queued-actions { opacity: 1; } }
+.queued-remove { width: 24px; height: 24px; }
+
+.queued-edit {
+  flex: 1; min-width: 0; max-height: 30vh; padding: 0; overflow-y: auto; resize: none; border: 0; background: none;
+  font: inherit; line-height: 20px; color: var(--text-bright);
+}
+.queued-edit:focus-visible { outline: none; }
+
+/* A steer on the thread: your knot, hollow, where the model got it, and the words in inline ink. */
+.step-steer { padding-top: 6px; padding-bottom: 6px; }
+.step-steer .knot { top: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--text-muted); }
+.steer-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.steer-text {
+  max-width: 100%; padding: 6px 12px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline); box-shadow: var(--ink-light);
+  font-size: 14px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.turn.is-live .thread > .step[data-grow] > .steer-row {
+  animation: step-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-3) / 2 - var(--grow-elapsed));
+}
+
+/* In the composer while it works: Queue and Steer come up with the first character. */
+.queue-actions {
+  display: inline-flex; align-items: center; gap: 4px; opacity: 0; transform: translateY(4px);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.queue-actions.is-shown { opacity: 1; transform: none; }
+.queue-action {
+  height: 26px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-inline); background: none;
+  font-size: 12px; line-height: 1; color: var(--text-muted);
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.queue-action:hover:not(:disabled) { color: var(--text-bright); background: var(--hover); }
+.queue-action:active:not(:disabled) { transform: scale(.97); }
+.queue-action:disabled { opacity: .5; cursor: default; }
+.queue-action kbd { font-size: 11px; color: var(--text-dim); }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Merged into the app's Info.plist by Tauri. macOS asks for the microphone with this line, the first time dictation is used. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>LocalCode records your voice only while you dictate, and sends it to the transcription server you set.</string>
+</dict>
+</plist>

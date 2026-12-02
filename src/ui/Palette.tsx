@@ -6,16 +6,32 @@ import {
 } from "../state/app";
 import { agentRows, openAgent } from "../state/agents";
 import { chatKind } from "../state/group";
+import { thinkingOption } from "../state/chat";
 import { isPinned, togglePin } from "../state/pins";
 import { openSkills } from "../state/skills";
 import { requestTour } from "../state/tour";
+import { toggleOverview } from "../state/overview";
+import { openAutomations } from "../state/automations";
+import { toggleUsage } from "../state/usage";
+import { newTerminal, terminalAvailable, terminalOpen, toggleTerminal } from "../state/terminal";
+import { preview, togglePreview } from "../state/preview";
+import { openBtw } from "../state/btw";
+import { forkChat } from "../state/fork";
+import { changesOpen, toggleChanges } from "../state/changes";
+import { columns, maximizedShown, moveTile, shown, toggleMaximize } from "../state/split";
 import { area, focusSetting, headerPicker, paletteOpen, renameRequest, sidebarOpen } from "../state/ui";
 import { exportChat, startAgentChat, startProjectChat, startQuickChat } from "./actions";
 import { agentName } from "./Empty";
 import { baseName } from "./files";
 import { Icon } from "./Icon";
 import { Picker, pickerKey, type PickItem } from "./Picker";
-import { sentenceCase, shownSettings } from "./Settings";
+import { choiceLabel, sentenceCase, shownSettings } from "./Settings";
+import { toggleDictation, voice } from "../state/voice";
+import { openHit, useContentSearch } from "../state/search";
+import { hitPlace, messageHits } from "./SearchHits";
+import { openQuickEntry, quickPrefs } from "../state/quickPrefs";
+import { keepInTray, quitApp } from "../state/tray";
+import { shortcutLabel } from "../quick/protocol";
 
 interface Section { name: string; items: PickItem[] }
 
@@ -59,6 +75,20 @@ export function rankSections(query: string, sections: Section[]): PickItem[] {
   return ranked.flatMap((s) => s.hits.map((h) => ({ ...h.it, section: s.name })));
 }
 
+/** The section of chats found by what was said in them. */
+export const IN_MESSAGES = "In messages";
+
+/**
+ * The search's hits go right after the best section, so the first result does not move under the
+ * pointer or Enter when they come in; with no other match they are the list.
+ */
+export function withHits(ranked: PickItem[], hits: PickItem[]): PickItem[] {
+  if (!hits.length) return ranked;
+  let at = 0;
+  while (at < ranked.length && ranked[at].section === ranked[0].section) at++;
+  return [...ranked.slice(0, at), ...hits, ...ranked.slice(at)];
+}
+
 interface Command { id: string; label: string; hint?: string; mono?: boolean; run: () => void }
 
 function commands(confirmDelete: () => void): Command[] {
@@ -77,32 +107,75 @@ function commands(confirmDelete: () => void): Command[] {
       id: `new-agent:${k.kind}`, label: `New chat with ${k.title}`, run: () => void startAgentChat(k.kind),
     })),
     { id: "settings", label: "Open settings", hint: keyLabel(","), run: () => { page.value = "settings"; } },
+    // The small window the system-wide shortcut opens (src/quick/), only in the desktop app.
+    ...(quickPrefs.value ? [{ id: "quick-entry", label: "Quick entry", hint: quickPrefs.value.active ? shortcutLabel(quickPrefs.value.shortcut) : undefined, run: openQuickEntry }] : []),
     { id: "skills", label: "Skills", run: () => openSkills() },
     { id: "new-skill", label: "New skill", run: () => openSkills(true) },
     {
       id: "sidebar", label: sidebarOpen.value ? "Hide sidebar" : "Show sidebar", hint: keyLabel("B"),
       run: () => { sidebarOpen.value = !sidebarOpen.value; },
     },
+    // Every chat that works, waits or just finished (Overview.tsx).
+    { id: "overview", label: page.value === "overview" ? "Close overview" : "Show overview", hint: keyLabel("O", true), run: toggleOverview },
+    // Tasks on a schedule, each run in a chat of its own (Automations.tsx).
+    { id: "automations", label: "Automations", run: () => openAutomations() },
+    { id: "new-automation", label: "New automation", run: () => openAutomations(true) },
+    // What LocalCode counted on this computer (Usage.tsx).
+    { id: "usage", label: page.value === "usage" ? "Close usage" : "Show usage", run: toggleUsage },
+    // The terminal panel under the chat (Terminal.tsx).
+    ...(terminalAvailable() ? [
+      { id: "terminal", label: terminalOpen.value ? "Hide terminal" : "Show terminal", hint: keyLabel("J"), run: () => { toChat(); toggleTerminal(); } },
+      { id: "new-terminal", label: "New terminal", run: () => { toChat(); void newTerminal(); } },
+    ] : []),
+    // A web app on this computer beside the chats (Preview.tsx).
+    { id: "preview", label: preview.value ? "Close preview" : "Open preview", hint: keyLabel("P", true), run: togglePreview },
   ];
+  // Chats side by side: the focused one alone and back, and its place in the grid.
+  if (id && page.value === "chat" && shown.value.includes(id)) {
+    const maxed = maximizedShown.value === id;
+    list.push({ id: "maximize", label: maxed ? "Restore the grid" : "Maximize chat", hint: keyLabel("M", true), run: () => void toggleMaximize(id) });
+    const at = columns.value.indexOf(id);
+    if (!maxed && at > 0) list.push({ id: "move-back", label: "Move chat left", run: () => moveTile(id, at - 1) });
+    if (!maxed && at < columns.value.length - 1) list.push({ id: "move-on", label: "Move chat right", run: () => moveTile(id, at + 1) });
+  }
   if (inChat && id) {
     list.push(
       // Another agent's chat has that agent's model and modes; a quick chat has no modes.
       ...(open?.agent ? [] : [{ id: "model", label: "Switch model", run: () => { toChat(); headerPicker.value = "model"; } }]),
       ...(open && chatKind(open) === "code" && !open.agent ? [{ id: "mode", label: "Switch mode", run: () => { toChat(); headerPicker.value = "mode"; } }] : []),
+      // Thinking on or off, for a model that can be told.
+      ...(st && !open?.agent && thinkingOption(st) ? [{ id: "thinking", label: "Switch thinking", run: () => { toChat(); headerPicker.value = "thinking"; } }] : []),
       { id: "pin", label: isPinned(id) ? "Unpin chat" : "Pin chat", run: () => togglePin(id) },
       { id: "rename", label: "Rename chat", run: () => { toChat(); renameRequest.value = id; } },
       { id: "delete", label: "Delete chat", run: confirmDelete },
       { id: "copy", label: "Copy last answer", hint: keyLabel("C", true), run: () => void copyLastAnswer() },
       { id: "export", label: "Export chat as Markdown", run: () => void exportChat() },
+      // Dictation into this chat's composer (state/voice.ts).
+      {
+        id: "dictate", label: voice.value.phase === "recording" && voice.value.chatId === id ? "Stop dictation" : "Dictate",
+        hint: keyLabel("D", true), run: () => { toChat(); toggleDictation(id); },
+      },
+      // A side question in a card, and a copy of the chat: LocalCode chats only.
+      ...(open && !open.agent ? [
+        { id: "btw", label: "Ask a side question", hint: keyLabel("B", true), run: () => { toChat(); openBtw(id); } },
+        { id: "fork", label: "Fork chat", run: () => void forkChat(id) },
+      ] : []),
+      // What the agent changed in a project chat (Changes.tsx).
+      ...(open && chatKind(open) === "code" && !open.agent ? [
+        { id: "changes", label: changesOpen.value.has(id) ? "Hide changes" : "Review changes", run: () => { toChat(); toggleChanges(id); } },
+      ] : []),
     );
     // The agent's own commands run as a message, like typing them in the composer.
     if (!st?.running) {
-      for (const c of chatCommands.value.get(id) ?? []) {
+      // A side question and a fork have their own entries above: as a message they would not open anything.
+      for (const c of (chatCommands.value.get(id) ?? []).filter((x) => x.name !== "btw" && x.name !== "fork")) {
         list.push({ id: `agent:${c.name}`, label: `/${c.name}`, hint: c.description, mono: true, run: () => { toChat(); void send(`/${c.name}`); } });
       }
     }
   }
   list.push({ id: "restart", label: "Restart the agent", run: () => void restartAgent() });
+  // Quits for real; closing the window only hides it in the tray (src/state/tray.ts).
+  if (keepInTray.value !== null) list.push({ id: "quit", label: "Quit LocalCode", hint: keyLabel("Q"), run: quitApp });
   // The first start's tour, again (Tour.tsx); it comes once the palette has gone.
   list.push({ id: "tour", label: "Show the tour", run: requestTour });
   return list;
@@ -155,17 +228,22 @@ export function Palette({ leaving = false, onAnimationEnd }: { leaving?: boolean
     id: `agent:${r.agent.id}`, label: r.agent.name, hint: r.kind ?? (r.agent.cwd ? baseName(r.agent.cwd) : "LocalCode"),
   }));
   const settingItems: PickItem[] = shownSettings(settings.value?.settings ?? []).map((s) => ({
-    id: `setting:${s.id}`, label: sentenceCase(s.label), hint: s.kind === "toggle" ? (s.on ? "On" : "Off") : sentenceCase(s.value),
+    id: `setting:${s.id}`, label: sentenceCase(s.label), hint: s.kind === "toggle" ? (s.on ? "On" : "Off") : s.kind === "choice" ? choiceLabel(s.value) : sentenceCase(s.value),
   }));
 
+  // The words inside the chats too (state/search.ts): each chat that has them, at the place found.
+  const found = useContentSearch(deleting ? "" : query, 20);
+  const hitItems: PickItem[] = messageHits(found).map((h) => ({
+    id: `hit:${h.id}`, label: h.title, hint: hitPlace(h), snippet: { text: h.snippet, marks: h.marks }, section: IN_MESSAGES,
+  }));
   const items: PickItem[] = deleting
     ? [{ id: "cancel", label: "Cancel" }, { id: "confirm-delete", label: "Delete chat", tone: "red" }]
-    : rankSections(query, [
+    : withHits(rankSections(query, [
       { name: "Chats", items: chatItems },
       { name: "Agents", items: agentItems },
       { name: "Commands", items: cmds.map(({ id, label, hint, mono }) => ({ id: `cmd:${id}`, label, hint, mono })) },
       { name: "Settings", items: settingItems },
-    ]);
+    ]), hitItems);
   const current = Math.min(active, Math.max(0, items.length - 1));
 
   const pick = (it: PickItem) => {
@@ -184,6 +262,10 @@ export function Palette({ leaving = false, onAnimationEnd }: { leaving?: boolean
     } else if (kind === "chat") {
       close();
       void openChat(id);
+    } else if (kind === "hit") {
+      close();
+      const hit = found.hits.find((h) => h.id === id);
+      if (hit) openHit(hit, found.terms);
     } else if (kind === "agent") {
       close();
       // The panel hangs off the agent's row, so the sidebar shows.
@@ -222,7 +304,7 @@ export function Palette({ leaving = false, onAnimationEnd }: { leaving?: boolean
       )}
       <Picker
         items={items} active={current} onActive={setActive} onPick={pick} onClose={close} anchor={box} listRef={list}
-        place="inline" label={deleting ? "Delete chat" : "Results"} empty={`Nothing matches "${query.trim()}"`}
+        place="inline" label={deleting ? "Delete chat" : "Results"} empty={found.busy ? "Looking inside the chats" : `Nothing matches "${query.trim()}"`}
         onKeyDown={deleting ? onKey : undefined}
       />
     </div>

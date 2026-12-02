@@ -80,9 +80,10 @@ describe("the agents group", () => {
     expect(rows().map((r) => r.querySelector(".side-row-time")!.textContent)).toEqual(["api-server", "notes", "claude", "codex"]);
   });
 
-  it("is gone with the hub off, and says so when nobody else is there", async () => {
+  it("is gone with the hub off, and when nobody else is there", async () => {
     await act(async () => { list = { agents: [list.agents[0]], self: list.self }; await agents.loadAgents(); });
-    expect(root.querySelector(".side-agents-none")?.textContent).toBe("No other agents running.");
+    // No heading and no empty line: that room goes to the chats.
+    expect(root.querySelector(".side-agents")).toBe(null);
     await act(async () => { app.settings.value = hub(false); await tick(); });
     expect(root.querySelector(".side-agents")).toBe(null);
   });

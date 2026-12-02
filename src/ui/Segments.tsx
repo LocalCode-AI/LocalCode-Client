@@ -30,6 +30,26 @@ export function Segments({ choices, cur, labelId, pick, labelOf, mark }: {
       { duration: motionMs("--dur-2"), easing: motionEase("--spring-soft") },
     );
   }, [cur]);
+  // A width change (the sidebar's edge, the window) moves the buttons: the thumb follows at once,
+  // without sliding, so it never sits between two of them.
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!b || typeof ResizeObserver !== "function") return;
+    const follow = () => {
+      const on = b.querySelector<HTMLElement>(".segment.is-on");
+      const t = thumb.current;
+      if (!on || !t) return;
+      const x = on.offsetLeft, w = on.offsetWidth;
+      if (last.current && last.current.x === x && last.current.w === w) return;
+      t.getAnimations?.().forEach((a) => a.cancel());
+      t.style.width = `${w}px`;
+      t.style.transform = `translateX(${x}px)`;
+      last.current = { x, w };
+    };
+    const ro = new ResizeObserver(follow);
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div class="segments" role="radiogroup" aria-labelledby={labelId} ref={box}>
       <span class="segment-thumb" ref={thumb} aria-hidden="true" />

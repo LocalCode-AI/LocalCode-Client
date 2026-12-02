@@ -1,0 +1,96 @@
+/* ── Overview (Overview.tsx) ────────────────────────────────────────────── */
+
+/* Every chat that works, waits for you or just finished, as a tile on the page: groups of tiles
+   under quiet mono labels, a coordinator's threads together. */
+.ov-page { max-width: 1120px; margin: 0 auto; padding: 16px 28px 48px; }
+.ov-group + .ov-group { margin-top: 26px; }
+.ov-group-name {
+  margin: 0 0 8px; padding: 0 2px; height: 26px; display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: .04em; color: var(--text-dim);
+}
+.ov-group-name .icon { color: var(--text-faint); }
+.ov-group-count { color: var(--text-dim); }
+.ov-group-count::before { content: "·"; margin-right: 8px; color: var(--text-faint); }
+
+.ov-tiles {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 10px; align-items: start;
+}
+
+/* A tile: the ink material without the shadow, like the agent cards. It comes in with the page,
+   one after another; hovering lifts it a pixel and shows its edge. */
+.ov-tile {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px 12px; border-radius: var(--radius-float);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  --reveal-rise: var(--rise-3);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+  transition: transform var(--dur-2) var(--spring);
+}
+.ov-tile::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .10); opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.ov-tile:hover { transform: translateY(-1px); }
+.ov-tile:hover::after, .ov-tile:focus-within::after { opacity: 1; }
+
+/* The whole tile opens the chat: its title row is the button, stretched over the tile. */
+.ov-open {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 0; background: none; border: 0; text-align: left; color: inherit; font: inherit;
+}
+.ov-open::before { content: ""; position: absolute; inset: 0; border-radius: var(--radius-float); }
+.ov-open:focus-visible { outline: none; }
+.ov-open:focus-visible::before { box-shadow: 0 0 0 2px var(--blue); }
+.ov-title {
+  flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-bright);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ov-age { flex-shrink: 0; }
+.ov-tile.is-waiting .ov-age { color: var(--brass); }
+.ov-tile.is-running .ov-age { color: var(--blue); }
+
+/* The knot of the chat's thread, 7 px and square, in the state it is in. */
+.ov-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); }
+.ov-knot.is-running { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.ov-knot.is-waiting { background: var(--brass); }
+.ov-knot.is-done { background: var(--green); }
+.ov-knot.is-failed { background: var(--red); }
+/* A thread waiting for a free place: a hollow knot, nothing runs yet. */
+.ov-knot.is-queued { background: none; box-shadow: inset 0 0 0 1.5px var(--text-faint); }
+
+/* Who works in it and where: model or agent, folder, branch. */
+.ov-meta {
+  margin: 0; padding-left: 17px; display: flex; gap: 0; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ov-meta > span { overflow: hidden; text-overflow: ellipsis; }
+.ov-meta > span + span::before { content: "·"; margin: 0 7px; color: var(--text-faint); }
+.ov-meta > span:first-child { flex-shrink: 0; max-width: 60%; }
+
+/* The newest step, two lines at most. */
+.ov-step {
+  margin: 0; padding-left: 17px; font-size: 13px; line-height: 19px; color: var(--text-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.ov-tile.is-failed .ov-step { color: var(--red); }
+
+/* The to-dos done, as a hairline that fills (only transform moves) and a count. */
+.ov-todos { display: flex; align-items: center; gap: 10px; padding-left: 17px; }
+.ov-bar { position: relative; flex: 1; height: 2px; background: var(--border); overflow: hidden; }
+.ov-bar-fill {
+  position: absolute; inset: 0; background: var(--green); transform-origin: 0 0;
+  transition: transform var(--dur-3) var(--spring);
+}
+
+/* The question it waits on, answered right here: once only, never always. */
+.ov-ask { position: relative; z-index: 1; margin-top: 4px; padding: 10px 0 0 17px; border-top: 1px solid var(--border); }
+.ov-ask-title { margin: 0 0 8px; font-size: 13px; line-height: 19px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-ask-title .micro { color: var(--brass); margin-right: 6px; }
+.ov-ask-actions { display: flex; gap: 6px; }
+.ov-ask-actions .button-primary, .ov-ask-actions .button-quiet { height: 28px; }
+.ov-ask-actions button:disabled { opacity: .6; }
+.ov-ask-note { margin: 0; font-size: 12px; color: var(--text-dim); }

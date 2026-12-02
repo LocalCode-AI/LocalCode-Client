@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick",
+  "description": "The quick entry window: it talks to the main window through events and opens nothing on its own",
+  "windows": ["quick"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

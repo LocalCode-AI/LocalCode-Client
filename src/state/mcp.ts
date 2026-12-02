@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { McpServerView, McpServersList, McpStatus } from "../acp/types";
+import type { McpServerView, McpServersList, McpStatus, McpTemplateView, McpTemplatesList } from "../acp/types";
 import { agentClient, onAgentNotification } from "./app";
 
 // The agent's MCP servers for one folder, as `_localcode/mcp/list` reports them. Settings shows
@@ -63,8 +63,43 @@ export async function setMcpEnabled(cwd: string | null, name: string, enabled: b
   }
 }
 
+// ── Ready-made servers (the browser): shown with their exact command, added only after "Add and start" ──
+
+/** The agent's templates; null before they arrive, [] for an agent that has none. */
+export const mcpTemplates = signal<McpTemplateView[] | null>(null);
+
+export async function loadMcpTemplates(): Promise<void> {
+  const c = agentClient();
+  if (!c) return;
+  try {
+    mcpTemplates.value = (await c.request<McpTemplatesList>("_localcode/mcp/templates", {})).templates;
+  } catch {
+    // An older agent has none: the part stays hidden.
+    mcpTemplates.value = [];
+  }
+}
+
+/**
+ * Adds a template as one of the user's servers. Only called from the confirmation that shows the
+ * exact command, and the agent refuses a call that does not say so. Resolves with the refusal, or null.
+ */
+export async function addMcpTemplate(cwd: string | null, id: string): Promise<string | null> {
+  const c = agentClient();
+  if (!c) return "The agent is not running.";
+  try {
+    mcpServers.value = (await c.request<McpServersList>("_localcode/mcp/add", { ...params(cwd), template: id, confirmed: true })).servers;
+    mcpError.value = null;
+    await loadMcpTemplates();
+    return null;
+  } catch (e) {
+    return tooOld(e) ? "This agent version cannot add servers. Update LocalCode." : errText(e);
+  }
+}
+
 onAgentNotification((method) => {
-  if (method === "_localcode/mcp/changed" && watched !== undefined) void loadMcp(watched);
+  if (method !== "_localcode/mcp/changed" || watched === undefined) return;
+  void loadMcp(watched);
+  void loadMcpTemplates();
 });
 
 /** The knot's look and words for a status: green connected, blue breathing while starting, red on an error. */

@@ -1,0 +1,62 @@
+/* The chat's goal (/goal), above the composer with the commands and the queue: a quiet card of
+   inline ink. Its knot speaks the thread's language: blue and breathing while the goal works, brass
+   when it waits on you (paused, or a permission), green once met, faint when its budget ran out.
+   Under the words, where it stands and its budget, and a hairline that fills as the budget is
+   used. Same insets as the composer. */
+
+.goal-wrap { flex-shrink: 0; width: 100%; max-width: 808px; margin: 0 auto; padding: 0 36px; }
+
+.goal {
+  margin-bottom: 6px; padding: 6px 6px 0 12px;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline); box-shadow: var(--ink-light);
+  font-size: 13px; line-height: 20px; color: var(--text); overflow: hidden;
+  transition: border-color var(--dur-press) var(--ease-out);
+}
+.goal.is-editing { border-color: var(--blue-dim); }
+
+.goal-line { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.goal.is-editing .goal-line { align-items: flex-start; }
+
+/* The knot: square like every knot on the thread; it changes colour softly with the goal's state. */
+.goal-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--blue); transition: background-color var(--dur-2) var(--ease-out); }
+.goal.is-editing .goal-knot { margin-top: 7px; }
+.goal.is-run .goal-knot { animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.goal.is-wait .goal-knot { background: var(--brass); }
+.goal.is-done .goal-knot { background: var(--green); }
+.goal.is-stop .goal-knot { background: var(--text-faint); }
+
+.goal-label { flex-shrink: 0; }
+.goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
+.goal.is-stop .goal-text { color: var(--text-muted); }
+
+.goal-state { flex-shrink: 0; color: var(--text-muted); transition: color var(--dur-2) var(--ease-out); }
+.goal.is-wait .goal-state { color: var(--brass); }
+.goal.is-done .goal-state { color: var(--green); }
+
+/* Pause or Resume stays in reach; Edit and Clear show on hover and focus, and always on touch. */
+.goal-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.goal-quiet { display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--dur-press) var(--ease-out); }
+.goal:hover .goal-quiet, .goal:focus-within .goal-quiet { opacity: 1; }
+@media (hover: none) { .goal-quiet { opacity: 1; } }
+.goal-clear { width: 24px; height: 24px; }
+
+.goal-edit {
+  flex: 1; min-width: 0; max-height: 30vh; padding: 0; overflow-y: auto; resize: none; border: 0; background: none;
+  font: inherit; line-height: 20px; color: var(--text-bright);
+}
+.goal-edit:focus-visible { outline: none; }
+
+/* Where it stands: the budget in the code face, then what the last check found or why it stopped. */
+.goal-meta { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 0 6px 6px 17px; }
+.goal-budget { flex-shrink: 0; }
+.goal-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+
+/* The budget used, as a hairline along the card's foot that fills from the left. */
+.goal-track { height: 1px; margin: 0 -6px 0 -12px; background: var(--border); }
+.goal-fill {
+  display: block; height: 100%; background: var(--blue); transform-origin: left center;
+  transition: transform var(--dur-3) var(--spring), background-color var(--dur-2) var(--ease-out);
+}
+.goal.is-wait .goal-fill { background: var(--brass); }
+.goal.is-done .goal-fill { background: var(--green); }
+.goal.is-stop .goal-fill { background: var(--text-faint); }

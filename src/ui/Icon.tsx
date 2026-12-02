@@ -22,8 +22,8 @@ const PATHS = {
   retry: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.5v2.75H6" />,
   // Back up the thread to a knot: rewind the chat to a message.
   rewind: <><path d="M13.25 12.75V9.5a3.25 3.25 0 0 0-3.25-3.25H4.5M7 3.75 4.5 6.25 7 8.75" /><rect x="2" y="11" width="3" height="3" fill="currentColor" stroke="none" /></>,
-  // A wand whose tip is a knot of the thread: a skill the agent can pick up.
-  skill: <><path d="M3 13 9.25 6.75" /><rect x="9.25" y="2.75" width="4" height="4" /><path d="M5.5 2.5v2M4.5 3.5h2M12.5 9.5v2M11.5 10.5h2" /></>,
+  // A spark with a knot of the thread beside it: a skill the agent can pick up.
+  skill: <><path d="M7 2.25 8.75 6.25 12.75 8 8.75 9.75 7 13.75 5.25 9.75 1.25 8 5.25 6.25Z" /><rect x="11.25" y="1.75" width="3" height="3" fill="currentColor" stroke="none" /></>,
   sidebar: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M6.25 3.25v9.5" /></>,
   // Settings sections.
   server: <><rect x="2.75" y="2.75" width="10.5" height="4.5" /><rect x="2.75" y="8.75" width="10.5" height="4.5" /><path d="M5.25 5h1M5.25 11h1" /></>,
@@ -36,6 +36,30 @@ const PATHS = {
   more: <><rect x="2.25" y="7" width="2" height="2" fill="currentColor" stroke="none" /><rect x="7" y="7" width="2" height="2" fill="currentColor" stroke="none" /><rect x="11.75" y="7" width="2" height="2" fill="currentColor" stroke="none" /></>,
   // A pushpin: a chat kept at the top.
   pin: <path d="M5.25 2.75h5.5M6.5 2.75v4l-2 2.5h7l-2-2.5v-4M8 9.25v4.5" />,
+  // A tile taking the whole grid, and giving the room back.
+  expand: <path d="M9.5 2.75h3.75V6.5M6.5 13.25H2.75V9.5M13.25 2.75 9.25 6.75M2.75 13.25l4-4" />,
+  shrink: <path d="M13.25 6.75h-4v-4M2.75 9.25h4v4M9.25 6.75l4-4M6.75 9.25l-4 4" />,
+  // The overview: four tiles, one of them the knot that is working.
+  grid: <><rect x="2.75" y="2.75" width="4.25" height="4.25" /><rect x="9" y="2.75" width="4.25" height="4.25" /><rect x="2.75" y="9" width="4.25" height="4.25" /><rect x="9" y="9" width="4.25" height="4.25" fill="currentColor" stroke="none" /></>,
+  // The thread splits: a branch leaves it and ends in a knot of its own (fork a chat).
+  fork: <><path d="M4.75 2v12M4.75 11.25l5.5-5.5" /><rect x="9.75" y="2.25" width="4" height="4" fill="currentColor" stroke="none" /></>,
+  // A hollow knot beside the thread, not on it: a side question that stays out of the chat.
+  aside: <><path d="M4.75 2v12M4.75 7.25h3.5" /><rect x="8.25" y="4.5" width="5.5" height="5.5" /></>,
+  // A clock face whose hand ends in a knot: a task that runs on its own at its time (automations).
+  clock: <><circle cx="8" cy="8" r="5.75" /><path d="M8 4.75V8h2" /><rect x="9.75" y="7" width="2.5" height="2.5" fill="currentColor" stroke="none" /></>,
+  // A microphone: dictation into the composer.
+  mic: <><rect x="5.75" y="1.75" width="4.5" height="7.5" rx="2.25" /><path d="M3.25 7.25a4.75 4.75 0 0 0 9.5 0M8 12v2.25" /></>,
+  // Three columns on a baseline, the tallest topped by a knot: what was counted (usage).
+  usage: <><path d="M2.25 13.75h11.5M4.75 13.75v-3.5M8 13.75V7.75M11.25 13.75v-5.5" /><rect x="6.75" y="3" width="2.5" height="2.5" fill="currentColor" stroke="none" /></>,
+  // A page in its frame, a knot on it: the preview of a local web app or a file.
+  preview: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M2.25 6.25h11.5" /><rect x="4.25" y="8.25" width="3" height="3" fill="currentColor" stroke="none" /></>,
+  // Back and on through the preview's pages.
+  back: <path d="M12.75 8H3.75M7.25 4.5 3.75 8l3.5 3.5" />,
+  forward: <path d="M3.25 8h9M8.75 4.5 12.25 8l-3.5 3.5" />,
+  // Out of the app: the page in the system's browser.
+  external: <><path d="M6.75 3.25h-4v10h10v-4" /><path d="M9.5 2.75h3.75V6.5M13.25 2.75 7.75 8.25" /></>,
+  // A prompt whose cursor is a knot of the thread: the terminal panel.
+  terminal: <><path d="M2.75 4 6.75 8l-4 4" /><rect x="9" y="9.5" width="3.5" height="3.5" fill="currentColor" stroke="none" /></>,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof PATHS;

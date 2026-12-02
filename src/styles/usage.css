@@ -1,0 +1,151 @@
+/* ── Usage (Usage.tsx) ────────────────────────────────────────────────────── */
+
+/* What LocalCode counted on this computer: one row of figures, then cards of ink with quiet
+   charts. Every mark is one ink (--text-muted, the context breakdown's); blue is only "now"
+   (today's column) and the bright ink is the mark under the pointer or the focus. Gridlines are
+   hairlines of --border, ticks small mono in --text-dim. Nothing animates but opacity and
+   transform: the columns grow up from their baseline, the bars out from theirs. */
+
+.us-filters {
+  width: 100%; max-width: 1120px; margin: 0 auto; padding: 2px 28px 6px;
+  display: flex; align-items: center; gap: 12px;
+}
+
+.us-page {
+  max-width: 1120px; margin: 0 auto; padding: 8px 28px 48px;
+  display: flex; flex-direction: column; gap: 14px;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+/* A newer report on its way: the frame stays, a little quieter. */
+.us-page.is-loading { opacity: .55; }
+.us-error { margin: 0; font-size: 13px; color: var(--red); }
+
+/* ── Figures: the totals, each a label, a number and a line under it ── */
+.us-figures {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px;
+}
+.us-figure, .us-card {
+  border-radius: var(--radius-float);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  --reveal-rise: var(--rise-3);
+  animation: var(--reveal) var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-2));
+}
+.us-figure { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 13px; min-width: 0; }
+.us-figure-label { font-size: 12px; line-height: 18px; color: var(--text-dim); }
+/* A figure standing alone keeps the font's own digits: tabular ones look loose this large. */
+.us-figure-value { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--text-bright); font-variant-numeric: normal; }
+.us-figure-sub { font-size: 12px; line-height: 18px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Cards ── */
+.us-card { position: relative; padding: 12px 16px 16px; min-width: 0; }
+.us-card-head { display: flex; align-items: baseline; gap: 10px; min-height: 28px; margin-bottom: 8px; }
+.us-card-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-bright); }
+.us-card-note { white-space: nowrap; }
+/* Chart or table: a quiet word at the card's end. */
+.us-view {
+  margin-left: auto; height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-inline);
+  background: none; color: var(--text-dim); font-size: 12px;
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.us-view:hover { background: var(--hover); color: var(--text-bright); }
+.us-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.us-none { margin: 4px 0 0; font-size: 13px; color: var(--text-dim); }
+
+/* ── Columns: tokens per day ── */
+.us-multiples { display: flex; flex-direction: column; gap: 18px; }
+.us-chart { margin: 0; }
+.us-chart-label { margin: 0 0 10px; font-size: 12px; line-height: 18px; color: var(--text-dim); }
+/* The plot leaves room on its left for the ticks; its height holds the columns, the axis has its own row below. */
+.us-plot { position: relative; height: 120px; margin-left: 44px; }
+.us-grid { position: absolute; inset: 0; pointer-events: none; }
+.us-gridline { position: absolute; left: 0; right: 0; bottom: calc(var(--at) * 100%); height: 1px; background: var(--border); }
+.us-tick {
+  position: absolute; right: calc(100% + 8px); bottom: 0; transform: translateY(50%);
+  font-family: var(--font-code); font-size: 11px; line-height: 14px; letter-spacing: .04em; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.us-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+/* The whole slot of a day takes the pointer and the focus, not only its column. */
+.us-col {
+  position: relative; height: 100%; padding: 0; border: 0; background: none; border-radius: 4px;
+  display: flex; align-items: flex-end; justify-content: center; cursor: default;
+}
+.us-col:focus-visible { outline-offset: -1px; }
+/* Thin, rounded at its data end, square on the baseline; it grows up from there. */
+.us-bar {
+  display: block; width: min(24px, 60%); min-height: 1px;
+  background: var(--text-muted); border-radius: 4px 4px 0 0;
+  transform-origin: 50% 100%;
+  animation: grow-y var(--dur-3) var(--spring) backwards;
+  /* The card arrives first, then its marks grow, one after another. */
+  animation-delay: calc(var(--dur-2) + var(--i, 0) * var(--stagger));
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.us-col.is-today .us-bar { background: var(--blue); }
+.us-col.is-hover .us-bar, .us-col:focus-visible .us-bar { background: var(--text-bright); }
+.us-axis {
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 6px 0 0 44px;
+  font-family: var(--font-code); font-size: 11px; line-height: 14px; letter-spacing: .04em; color: var(--text-dim);
+  text-align: center; white-space: nowrap;
+}
+.us-axis > span { overflow: visible; }
+.us-axis > .is-today { color: var(--text-muted); }
+
+/* The tip: a small float of ink over the plot, the number first and bright, the rest quiet. */
+.us-tip {
+  position: absolute; z-index: 2; top: -8px; left: calc(var(--x) * 100%);
+  transform: translate(-50%, -100%);
+  padding: 6px 10px 7px; border-radius: var(--radius-inline);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light), var(--ink-shadow);
+  font-size: 12px; line-height: 17px; color: var(--text-muted); white-space: nowrap; pointer-events: none;
+  animation: fade-in var(--dur-1) var(--ease-out) backwards;
+}
+.us-tip.is-start { transform: translate(-16px, -100%); }
+.us-tip.is-end { transform: translate(calc(-100% + 16px), -100%); }
+.us-tip strong { font-size: 13px; font-weight: 600; color: var(--text-bright); }
+.us-tip-sub { display: block; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); }
+
+/* ── Ranked bars: speed by model, tools by kind ── */
+.us-bars { list-style: none; margin: 0 -8px; padding: 0; }
+.us-row {
+  position: relative; display: grid; grid-template-columns: minmax(72px, 32%) minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  padding: 5px 8px; border-radius: var(--radius-inline); outline-offset: -1px;
+}
+.us-row-label { min-width: 0; font-size: 13px; line-height: 20px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.us-track { display: block; height: 10px; min-width: 0; }
+.us-fill {
+  display: block; height: 100%; background: var(--text-muted); border-radius: 0 4px 4px 0;
+  transform-origin: 0 50%;
+  animation: grow-x var(--dur-3) var(--spring) backwards;
+  /* The card arrives first, then its marks grow, one after another. */
+  animation-delay: calc(var(--dur-2) + var(--i, 0) * var(--stagger));
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.us-row.is-hover .us-fill, .us-row:focus-visible .us-fill { background: var(--text-bright); }
+.us-row-value { font-size: 13px; line-height: 20px; color: var(--text-bright); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.us-row-detail {
+  grid-column: 1 / -1; min-width: 0; font-size: 12px; line-height: 16px; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Under its row, at the value's end, so it never covers the card's head. */
+.us-row-tip { top: calc(100% - 4px); left: auto; right: 8px; transform: none; display: flex; flex-direction: column; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; }
+
+/* ── Tables: every chart's twin ── */
+.us-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.us-table th, .us-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.us-table th[scope="row"] { text-align: left; font-weight: 400; color: var(--text); }
+.us-table thead th { font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: .04em; color: var(--text-dim); }
+.us-table thead th:first-child { text-align: left; }
+.us-table td { color: var(--text-bright); }
+.us-table tbody tr:last-child > * { border-bottom: 0; }
+
+/* ── Chats: counts only ── */
+.us-chats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.us-chat { display: flex; align-items: baseline; gap: 8px; }
+.us-chat.is-agents { padding-left: 28px; border-left: 1px solid var(--border); }
+.us-chat dt { font-size: 13px; color: var(--text-muted); }
+.us-chat dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-bright); font-variant-numeric: tabular-nums; }
+
+.us-notes { list-style: none; margin: 2px 0 0; padding: 0 2px; font-size: 12px; line-height: 18px; color: var(--text-dim); }

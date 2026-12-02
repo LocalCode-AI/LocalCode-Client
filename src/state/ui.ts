@@ -3,8 +3,8 @@ import type { Area, ContentBlock } from "../acp/types";
 
 /** View state that the agent never sees. */
 export const sidebarOpen = signal(true);
-/** Which header picker is open; the composer's /mode and /model open them too. */
-export const headerPicker = signal<"mode" | "model" | null>(null);
+/** Which header picker is open; the composer's /mode, /model and /think open them too. */
+export const headerPicker = signal<"mode" | "model" | "thinking" | null>(null);
 /** Files waiting to go with the next message (attach button, drops). */
 export const attachments = signal<ContentBlock[]>([]);
 /** Bumped to put the caret back into the composer. */
@@ -100,4 +100,78 @@ export const composerFill = signal<{ chatId: string; text: string; files: Conten
 export function fillComposer(chatId: string, text: string, files: ContentBlock[]): void {
   keepDraft(chatId, text, files);
   composerFill.value = { chatId, text, files };
+}
+
+// The chat whose files `attachments` holds, and the composer holding them. With chats side by side
+// every column has a composer, and only the focused one's files are in `attachments`; the others
+// keep theirs in their draft.
+let filesOwner: string | null = null;
+let filesHolder: object | null = null;
+
+/** Whether `attachments` holds the files of chat `id` right now (for that composer, `holder`). */
+export function ownsFiles(id: string, holder?: object): boolean {
+  return filesOwner === id && (holder === undefined || filesHolder === null || filesHolder === holder);
+}
+
+/**
+ * `attachments` becomes chat `id`'s, held by composer `holder`: the files of the chat that had them
+ * go back to its draft.
+ */
+export function takeFiles(id: string, holder?: object): void {
+  if (filesOwner !== id) {
+    if (filesOwner) keepDraft(filesOwner, draftOf(filesOwner).text, attachments.value);
+    filesOwner = id;
+    filesHolder = null;
+    attachments.value = draftOf(id).files;
+  }
+  if (holder) filesHolder = holder;
+}
+
+/**
+ * The composer holding `attachments` is gone: the next one to take them starts from its own draft.
+ * A composer that no longer holds them (another took over) releases nothing.
+ */
+export function releaseFiles(holder?: object): void {
+  if (holder !== undefined && filesHolder !== holder) return;
+  filesOwner = null;
+  filesHolder = null;
+}
+
+/**
+ * A block of text for a chat's composer to take at its caret (the terminal's "Send selection to
+ * chat"), on lines of its own. The composer of that chat clears it once taken.
+ */
+export const composerInsert = signal<{ chatId: string; text: string; n: number } | null>(null);
+let inserts = 0;
+
+/** `block` set into `text` between `from` and `to`, on lines of its own; the caret goes after it. */
+export function withBlock(text: string, from: number, to: number, block: string): { text: string; caret: number } {
+  const before = text.slice(0, from).replace(/[ \t]+$/, "");
+  const after = text.slice(to).replace(/^[ \t]+/, "");
+  const lead = !before ? "" : before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  const head = before + lead + block + "\n";
+  const tail = !after ? "" : after.startsWith("\n") ? after : `\n${after}`;
+  return { text: head + tail, caret: head.length };
+}
+
+/** Puts `block` into chat `chatId`'s message: its composer when it shows, else its draft. */
+export function insertIntoComposer(chatId: string, block: string): void {
+  if (composerShown.has(chatId)) {
+    composerInsert.value = { chatId, text: block, n: ++inserts };
+    return;
+  }
+  const d = draftOf(chatId);
+  keepDraft(chatId, withBlock(d.text, d.text.length, d.text.length, block).text, d.files);
+}
+
+// Chats whose composer is on screen (a composer says so while it shows).
+const composerShown = new Map<string, number>();
+
+/** A composer of chat `chatId` is on screen; returns the cleanup. */
+export function composerShows(chatId: string): () => void {
+  composerShown.set(chatId, (composerShown.get(chatId) ?? 0) + 1);
+  return () => {
+    const n = (composerShown.get(chatId) ?? 1) - 1;
+    if (n > 0) composerShown.set(chatId, n); else composerShown.delete(chatId);
+  };
 }

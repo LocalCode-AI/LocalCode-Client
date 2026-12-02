@@ -1,0 +1,27 @@
+/* Dictation (VoiceButton.tsx): the mic beside the paperclip; while it works, a calm level meter and
+   the time, then a breathing knot while the server transcribes. */
+
+.composer-tools { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.voice { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* Not set up: dim, and a click leads to the setting. */
+.voice-button.is-off { opacity: .55; }
+.voice-button.is-recording { color: var(--blue); }
+.voice-button.is-recording:hover { color: var(--blue-soft); }
+.voice-button:disabled { opacity: .4; cursor: default; }
+
+/* It steps out of the button; on the way out it goes back, a little quicker. */
+.voice-live { display: inline-flex; align-items: center; gap: 8px; animation: step-in var(--dur-2) var(--spring) backwards; }
+.voice-live.is-leaving { animation: voice-out var(--dur-out-2) var(--ease-in) forwards; pointer-events: none; }
+@keyframes voice-out { to { opacity: 0; transform: translateX(calc(-1 * var(--rise-3))); } }
+
+/* Five strokes, highest in the middle, that follow the loudness softly (the script eases them). */
+.voice-meter { display: inline-flex; align-items: center; gap: 2px; height: 14px; }
+.voice-bar { width: 2px; height: 14px; border-radius: 1px; background: var(--blue); transform: scaleY(.16); }
+.voice-time, .voice-label { color: var(--text-dim); white-space: nowrap; }
+
+/* Transcribing: a knot of the thread, breathing like a running step. */
+.voice-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+
+/* The example in an empty settings field (the transcription server): the raised tone, AA on --panel. */
+.set-input::placeholder { color: var(--text-dim-raised); }

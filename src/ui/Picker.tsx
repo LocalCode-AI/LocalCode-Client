@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren, type JSX, type RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
+import { Marked } from "./Marked";
 import { useLeaving } from "./motion";
 
 export interface PickItem {
@@ -13,6 +14,8 @@ export interface PickItem {
   checked?: boolean;
   /** A heading drawn above the first item of each run of the same section. */
   section?: string;
+  /** A second line: where a search found it, the words lit up (state/search.ts). */
+  snippet?: { text: string; marks: Array<[number, number]> };
 }
 
 interface PickerProps {
@@ -79,7 +82,7 @@ export function Picker(p: PickerProps): JSX.Element {
           {it.section && it.section !== p.items[i - 1]?.section ? <div class="picker-section" role="presentation">{it.section}</div> : null}
           <div
             data-i={i} role="option" aria-selected={i === p.active} style={{ "--n": i }}
-            class={`picker-item${i === p.active ? " is-active" : ""}`}
+            class={`picker-item${i === p.active ? " is-active" : ""}${it.snippet ? " has-snippet" : ""}`}
             onMouseMove={() => i !== p.active && p.onActive(i)}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => p.onPick(it)}
@@ -87,6 +90,7 @@ export function Picker(p: PickerProps): JSX.Element {
             <span class={`picker-label${it.mono ? " mono" : ""}${it.tone ? ` tone-${it.tone}` : ""}`}>{it.label}</span>
             {it.hint ? <span class="picker-hint">{it.hint}</span> : null}
             {it.checked ? <span class="picker-check"><Icon name="check" size={14} /></span> : null}
+            {it.snippet ? <Marked class="picker-snippet" text={it.snippet.text} marks={it.snippet.marks} /> : null}
           </div>
         </Fragment>
       ))}

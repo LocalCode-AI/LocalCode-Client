@@ -1,0 +1,65 @@
+/* Your themes (Themes.tsx), under Appearance in Settings: the list hangs from a thread like the
+   trusted folders; the theme in use lights its part of the thread and opens its editor below it. */
+
+.theme-row > .set-list, .theme-row > .set-list-none { margin-top: 10px; }
+.theme-list li { display: block; min-height: 0; padding-left: 8px; transition: border-color var(--dur-1) var(--ease-out); }
+.theme-list li.is-on { border-left-color: var(--blue); }
+.theme-new .icon:first-child { color: var(--text-dim); }
+
+.theme-pick {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 8px;
+  background: none; border: 0; border-radius: var(--radius-inline);
+  font-size: 13px; line-height: 20px; text-align: left; color: var(--text-muted);
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.theme-pick:hover { background: var(--hover); color: var(--text-bright); }
+.theme-list li.is-on .theme-pick { color: var(--text-bright); cursor: default; }
+.theme-list li.is-on .theme-pick:hover { background: none; }
+.theme-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-base { margin-left: auto; flex-shrink: 0; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim); }
+
+/* A theme at a glance: its ground, its text and accents as the thread's square knots. */
+.theme-swatch {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; height: 18px; padding: 0 5px;
+  border: 1px solid; border-radius: 5px;
+}
+.theme-knot { width: 7px; height: 7px; }
+
+/* The editor hangs off the theme in use, on its lit stretch of the thread. */
+.theme-editor { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 14px; padding: 4px 0 4px 8px; }
+.theme-field { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.settings-scroll .set-input.theme-name-input { width: min(240px, 50%); }
+
+.theme-colors { display: flex; flex-direction: column; }
+.theme-color {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; column-gap: 14px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.theme-color:last-child { border-bottom: 0; }
+/* The well shows the colour; the system's picker sits invisibly on it and opens on a click. */
+.theme-well {
+  position: relative; width: 26px; height: 26px; overflow: hidden; cursor: pointer;
+  border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .18);
+}
+.theme-picker { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.theme-well:has(.theme-picker:focus-visible) { outline: 1px solid var(--blue); outline-offset: 2px; }
+.settings-scroll .set-input.theme-hex { width: 104px; text-transform: uppercase; font-size: 12.5px; }
+.set-input.theme-hex[aria-invalid] { border-color: var(--red); }
+
+/* The contrast check: quiet when all is well, brass (it needs you) for each colour below AA. */
+.theme-check { display: flex; flex-direction: column; gap: 6px; }
+.theme-ok { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.theme-ok .icon { color: var(--green); }
+.theme-issue { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0; font-size: 13px; line-height: 18px; color: var(--brass); }
+.theme-fix { display: inline-flex; align-items: center; gap: 6px; margin-left: 0; font-family: var(--font-code); font-size: 12px; }
+.theme-dot { width: 9px; height: 9px; box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .2); }
+
+.theme-snow .switch { margin-right: 2px; }
+.theme-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.theme-spacer { flex: 1; }
+.theme-question { margin-right: 4px; font-size: 13px; color: var(--text-bright); }
+.theme-actions .button-quiet.danger { color: var(--red); }
+
+/* Hold to peek: the dialog and its scrim step aside, quicker than they come back. */
+.settings-scrim, .settings-dialog { transition: opacity var(--dur-2) var(--ease-out); }
+.theme-peek .settings-scrim, .theme-peek .settings-dialog { opacity: 0; transition: opacity var(--dur-out-2) var(--ease-in); }

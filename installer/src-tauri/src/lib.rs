@@ -61,7 +61,7 @@ fn app_running(state: State<Setup>, dir: String) -> bool {
     plan::check_dir(&dir).is_ok_and(|d| !system::running(&system::app_exe(&d)).is_empty())
 }
 
-/// Asks the open app to close (like its own close button) and waits for it, up to 15 s.
+/// Asks the open app to quit (its tray's Quit, or for an older app its close button) and waits for it, up to 15 s.
 #[tauri::command]
 async fn close_app(state: State<'_, Setup>, dir: String) -> Result<(), String> {
     if state.demo.is_some() {
@@ -70,8 +70,15 @@ async fn close_app(state: State<'_, Setup>, dir: String) -> Result<(), String> {
     let dir = plan::check_dir(&dir)?;
     tauri::async_runtime::spawn_blocking(move || {
         let exe = system::app_exe(&dir);
-        for pid in system::running(&exe) {
-            system::ask_to_close(pid);
+        // A LocalCode that keeps running in the tray only hides its window on a close: it quits on
+        // `--quit` (its tray's Quit), with the same clean end. An older one quits on the close.
+        match system::close_way(system::app_quits_on_arg()) {
+            system::CloseWay::QuitArg => system::ask_to_quit(&exe),
+            system::CloseWay::CloseWindow => {
+                for pid in system::running(&exe) {
+                    system::ask_to_close(pid);
+                }
+            }
         }
         let until = Instant::now() + Duration::from_secs(15);
         while Instant::now() < until {

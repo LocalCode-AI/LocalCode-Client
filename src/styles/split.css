@@ -1,0 +1,109 @@
+/* ── Chats side by side: the grid (Split.tsx) ───────────────────────────── */
+
+/* Two to six tiles, up to three in a row and two rows, each a whole chat. Tiles are placed by
+   their shares of the grid, so moving one never takes it out of the page. The top row stays one
+   row across the tiles: no edge cuts through it, and only its last tile keeps room for the
+   window's buttons. */
+.split { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.split.is-resizing { cursor: col-resize; user-select: none; }
+.split.is-resizing.is-rows { cursor: row-resize; }
+.split-col {
+  position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  /* Opaque, so a tile gliding over the others while it grows covers them. */
+  background: var(--bg);
+  transition: opacity var(--dur-3) var(--ease-out);
+  transition-delay: calc(min(var(--i, 0), 5) * var(--stagger));
+}
+.split-col > .chat { flex: 1; }
+.chrome-custom .split-col:not(.is-top-end) .chat-head { padding-right: 12px; }
+.no-sidebar .split-col:not(.is-first) .chat-head,
+.chrome-mac .no-sidebar .split-col:not(.is-first) .chat-head { padding-left: 20px; }
+
+/* A maximized tile fills the grid; the others step back until it gives the room back (they keep
+   their place, their scroll and their stream). They leave quicker than they come back. */
+.split.is-maximized .split-col.is-focused { z-index: 1; }
+.split-col.is-away { opacity: 0; pointer-events: none; transition: opacity var(--dur-out-3) var(--ease-in); }
+
+/* A tile moves by its title, so the title says it can be taken. */
+.split-col .chat-head-title h1 { cursor: grab; user-select: none; }
+
+/* A tile without the focus steps back at the top: its title in the quieter text colour (AA). In
+   a narrow tile the folder gives way before the title does. */
+.split-col:not(.is-focused) .chat-head-title h1 { color: var(--text-muted); }
+.split-col .chat-head-folder { flex-shrink: 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.split-col.is-narrow .chat-head-folder { display: none; }
+.split-close, .split-max { margin-left: 2px; }
+/* Enter and Esc answer the focused chat's question only: a card beside it shows no keys. */
+.split-col:not(.is-focused) .permission-actions kbd { display: none; }
+
+/* The focused tile: one blue line under its header, the open chat's mark. It glides to the tile
+   that takes the focus, like the sidebar's indicator between rows; drawn 100 px wide and scaled
+   to the tile, so only transform moves. */
+.split-focus {
+  position: absolute; top: 42px; left: 0; z-index: 3; width: 100px; height: 2px;
+  background: var(--blue); transform-origin: 0 0; pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.split-focus.is-settled { transition: transform var(--dur-4) var(--ease-in-out), opacity var(--dur-2) var(--ease-out); }
+.split.is-resizing .split-focus { transition: opacity var(--dur-2) var(--ease-out); }
+.split-focus.is-hidden { opacity: 0; }
+
+/* The edge between two tiles of a row: a hairline, in the top row below the window's top row,
+   9 px wide to the pointer. */
+.split-edge { position: absolute; width: 1px; margin-left: -1px; z-index: 2; outline: none; touch-action: none; }
+.split-edge::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 1px;
+  background: var(--border); transition: background-color var(--dur-press) var(--ease-out);
+}
+.split-edge.is-top::before { top: 44px; }
+.split-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; cursor: col-resize; }
+.split-edge.is-top::after { top: 44px; }
+.split-edge:hover::before { background: var(--text-ghost); }
+/* While tiles glide to new places, the edges step back instead of cutting across them. */
+.split-edge, .split-row-edge { transition: opacity var(--dur-1) var(--ease-out); }
+.split.is-gliding .split-edge, .split.is-gliding .split-row-edge { opacity: 0; }
+.split-edge.is-dragging::before, .split-edge:focus-visible::before { background: var(--blue); }
+
+/* The edge between the rows: a hairline across the grid, 9 px tall to the pointer. */
+.split-row-edge { position: absolute; left: 0; right: 0; height: 1px; margin-top: -1px; z-index: 2; outline: none; touch-action: none; }
+.split-row-edge::before {
+  content: ""; position: absolute; inset: 0; background: var(--border);
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.split-row-edge::after { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; cursor: row-resize; }
+.split-row-edge:hover::before { background: var(--text-ghost); }
+.split-row-edge.is-dragging::before, .split-row-edge:focus-visible::before { background: var(--blue); }
+
+/* A chat opened to the side comes in from that side: its header first, then its transcript and
+   composer one step after another. */
+@keyframes side-in { from { opacity: 0; transform: translateX(var(--rise)); } }
+.split-col-in > .chat > .chat-head { animation: fade-in var(--dur-3) var(--ease-out) backwards; }
+.split-col-in > .chat > .scroll { animation: side-in var(--dur-4) var(--spring) backwards; animation-delay: var(--stagger-2); }
+.split-col-in > .chat > .composer-wrap { animation: side-in var(--dur-4) var(--spring) backwards; animation-delay: calc(2 * var(--stagger-2)); }
+
+/* Dragging a chat from the sidebar, or a tile by its title: the title follows the pointer, and
+   where it would go lights up. */
+.chat-drag {
+  position: fixed; z-index: 52; max-width: 240px; padding: 6px 10px; pointer-events: none;
+  font-size: 13px; color: var(--text-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline);
+  box-shadow: var(--ink-light), var(--ink-shadow);
+  animation: pop-in var(--dur-2) var(--spring) backwards;
+}
+.split-drop {
+  position: fixed; z-index: 50; pointer-events: none;
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 24px;
+  border: 1px solid var(--blue-dim); border-radius: var(--radius-float);
+  animation: fade-in var(--dur-2) var(--ease-out) backwards;
+}
+/* The page dims under it, so the place reads as one surface; what is there still shows through. */
+.split-drop::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--bg); opacity: .8; }
+.split-drop-label {
+  position: relative;
+  padding: 6px 12px; font-size: 13px; color: var(--text-muted);
+  background: var(--ink); border: 1px solid var(--ink-edge); border-radius: var(--radius-inline); box-shadow: var(--ink-light);
+}
+.is-dragging-chat, .is-dragging-chat * { cursor: grabbing; user-select: none; }
+
+/* A chat on screen in a tile without the focus: a hairline round its row in the sidebar. */
+.side-row.is-beside { color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }

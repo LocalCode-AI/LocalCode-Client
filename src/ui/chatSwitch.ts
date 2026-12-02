@@ -1,6 +1,7 @@
 import { activeId, chats, page } from "../state/app";
 import type { Area } from "../acp/types";
 import { areaGroups, chatArea } from "../state/group";
+import { splitSwitching } from "../state/split";
 
 const AREA_RANK: Record<Area, number> = { chat: 0, code: 1, agents: 2 };
 import { motionEase, motionMs, motionOff, motionPx } from "./motion";
@@ -54,6 +55,13 @@ export function installChatSwitch(): () => void {
     const hinted = areaWay;
     areaWay = null;
     if (id === from) return;
+    // Chats side by side: the focus moving between columns, or a column opening or closing, is no
+    // switch; every chat involved stays on screen in its column.
+    if (splitSwitching()) {
+      stopEntering();
+      pending = null;
+      return;
+    }
     // A switch from or to no chat at all plays only when it is an area switch.
     if ((!hinted && (!from || !id)) || page.peek() !== "chat" || motionOff() || !canAnimate()) {
       stopEntering();
@@ -69,7 +77,7 @@ export function installChatSwitch(): () => void {
       return;
     }
     const way = hinted ?? wayTo(from!, id!, performance.now() - (born.get(id!) ?? -Infinity) < NEW_CHAT_MS);
-    leave(way);
+    leave(way, from);
     lastAt = performance.now();
     pending = id ? { id, from: from ?? "", at: lastAt, way } : null;
     // The other area had no chat open: its empty view comes in from the side that area lies on.
@@ -213,8 +221,10 @@ export function enterChat(id: string, scroll: HTMLElement | null): void {
  * over its place. A copy still leaving from a switch moments ago (the chat in between never showed)
  * goes on from where it is seen, turning round if the new switch travels the other way.
  */
-function leave(way: Way): void {
-  const scroll = document.querySelector<HTMLElement>(".main > .chat > .scroll");
+function leave(way: Way, from?: string | null): void {
+  // Beside other chats, the transcript that leaves is the one in the column of the chat switched from.
+  const column = from ? document.querySelector<HTMLElement>(`.main .chat[data-chat="${CSS.escape(from)}"] > .scroll`) : null;
+  const scroll = column ?? document.querySelector<HTMLElement>(".main > .chat > .scroll");
   if (ghost?.el.isConnected && ghost.anim.playState === "running" && (pending || performance.now() - lastAt < TURNS_AT * motionMs("--stagger-2"))) {
     stopEntering();
     if (ghost.way !== way) away(ghost.el, way, true);

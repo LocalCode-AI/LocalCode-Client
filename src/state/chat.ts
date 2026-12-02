@@ -1,10 +1,11 @@
 import type {
-  ContentBlock, ErrorCode, Hunk, PermissionOption, PermissionRequest, PlanEntry, PlanStatus, SessionUpdate, ToolCallContent, ToolCallStatus,
+  ConfigOption, ContentBlock, ErrorCode, Hunk, PermissionOption, PermissionRequest, PlanEntry, PlanStatus, SessionUpdate, ToolCallContent, ToolCallStatus,
 } from "../acp/types";
 
 export type Item =
   // turn: your message number in the agent's transcript (rewind), when the agent sent it.
-  | { type: "user"; id: string; text: string; from?: string; turn?: number }
+  // goal: the chat's goal sent it on its own (a step toward it), not you.
+  | { type: "user"; id: string; text: string; from?: string; turn?: number; goal?: true }
   | { type: "assistant"; id: string; text: string; thought: string }
   | {
       // "cancelled": the turn ended while the step was still pending or running (endTurn).
@@ -12,8 +13,15 @@ export type Item =
       diff?: { path: string; oldText: string; newText: string }; dangerous?: boolean; reason?: string;
       // The change in hunks, when LocalCode asks about one with several: the card may leave some out.
       hunks?: Hunk[];
+      // A subagent (LocalCode's task tool): on its task call, its name; on its own steps, the task
+      // call's id (parent) and its name. Those steps are drawn on the task call's branch.
+      subagent?: string; parent?: string;
+      // The file the step is about (its first location), for "Open in preview".
+      path?: string;
     }
   | { type: "notice"; id: string; text: string; tone: "info" | "error"; code?: ErrorCode }
+  // Your message sent into the running turn (steer): a step on its thread, where the model got it.
+  | { type: "steer"; id: string; text: string }
   // The agent's to-do list: one per turn, replaced where it stands by each new version (applyPlan).
   | { type: "plan"; id: string; entries: PlanEntry[] };
 
@@ -28,12 +36,19 @@ export interface ChatState {
   mode: string;
   usage?: { used: number; size: number };
   permission?: PendingPermission;
+  /** The session's config options from the agent (thinking on or off). */
+  configOptions?: ConfigOption[];
 }
 
 export const MAX_TOOL_OUTPUT = 20_000;
 
 export function emptyChat(mode = "build"): ChatState {
   return { items: [], running: false, mode };
+}
+
+/** The chat's thinking switch (a select of category thought_level), when its model has one. */
+export function thinkingOption(s: ChatState): ConfigOption | undefined {
+  return s.configOptions?.find((o) => o.category === "thought_level" && o.type === "select" && o.options.length > 1);
 }
 
 const textOf = (c: ContentBlock): string => (c.type === "text" ? c.text : "");
@@ -51,6 +66,14 @@ function withAssistant(s: ChatState, edit: (a: AssistantItem) => AssistantItem):
   if (last?.type === "assistant") items[items.length - 1] = edit(last);
   else items.push(edit({ type: "assistant", id: nextId(s), text: "", thought: "" }));
   return { ...s, items };
+}
+
+/** The file a step names: its first location, else the file its diff changes. */
+function stepPath(u: { locations?: Array<{ path?: unknown }>; content?: ToolCallContent[] }): string | undefined {
+  const p = Array.isArray(u.locations) ? u.locations[0]?.path : undefined;
+  if (typeof p === "string" && p) return p;
+  const d = u.content?.find((x) => x.type === "diff");
+  return d && d.type === "diff" && typeof d.path === "string" && d.path ? d.path : undefined;
 }
 
 function toolFields(c: { content?: ToolCallContent[]; rawOutput?: { output?: string; error?: string } }) {
@@ -72,18 +95,21 @@ export function applyUpdate(s: ChatState, u: SessionUpdate): ChatState {
   switch (u.sessionUpdate) {
     case "user_message_chunk": {
       const text = textOf(u.content);
+      // A steer is a step of the running turn, never a message that starts one.
+      if (u._meta?.localcode?.steer === true) return { ...s, items: [...s.items, { type: "steer", id: nextId(s), text }] };
       const from = u._meta?.localcode?.from;
       const n = u._meta?.localcode?.turn;
       const turn = Number.isInteger(n) && (n as number) >= 0 ? (n as number) : undefined;
+      const goal = u._meta?.localcode?.goal === true && from === undefined;
       const last = s.items[s.items.length - 1];
-      // A numbered message is whole: two of yours in a row stay two.
-      if (last?.type === "user" && last.from === from && last.turn === turn) {
+      // A numbered message is whole: two of yours in a row stay two. So is one that waited in the queue.
+      if (last?.type === "user" && last.from === from && last.turn === turn && u._meta?.localcode?.queued !== true) {
         return { ...s, items: [...s.items.slice(0, -1), { ...last, text: last.text + text }] };
       }
       // Even an empty sender is someone else, never you.
       return {
         ...s,
-        items: [...s.items, { type: "user", id: nextId(s), text, ...(from !== undefined ? { from } : {}), ...(turn !== undefined ? { turn } : {}) }],
+        items: [...s.items, { type: "user", id: nextId(s), text, ...(from !== undefined ? { from } : {}), ...(turn !== undefined ? { turn } : {}), ...(goal ? { goal: true as const } : {}) }],
       };
     }
     case "agent_message_chunk":
@@ -100,10 +126,15 @@ export function applyUpdate(s: ChatState, u: SessionUpdate): ChatState {
       const dangerous = u._meta?.localcode?.dangerous;
       const reason = u._meta?.localcode?.reason;
       const hunks = cleanHunks(u._meta?.localcode?.hunks);
+      const parent = cleanId(u._meta?.localcode?.parent);
+      const subagent = cleanName(u._meta?.localcode?.subagent);
       const item: ToolItem = {
         type: "tool", id: u.toolCallId, title: u.title, kind: u.kind ?? "other", status: u.status ?? "in_progress",
         output: fields.output ?? "", ...(fields.diff ? { diff: fields.diff } : {}), ...(dangerous ? { dangerous } : {}),
         ...(reason ? { reason } : {}), ...(hunks ? { hunks } : {}),
+        // A step can only hang off a call that came before it, never off itself.
+        ...(parent && parent !== u.toolCallId ? { parent } : {}), ...(subagent ? { subagent } : {}),
+        ...(stepPath(u) ? { path: stepPath(u) } : {}),
       };
       return { ...s, items: [...s.items, item] };
     }
@@ -127,6 +158,7 @@ export function applyUpdate(s: ChatState, u: SessionUpdate): ChatState {
         ...(dangerous ? { dangerous } : {}),
         ...(reason ? { reason } : {}),
         ...(hunks ? { hunks } : {}),
+        ...(stepPath(u) ? { path: stepPath(u) } : {}),
       };
       const items = s.items.slice();
       items[idx] = next;
@@ -137,6 +169,8 @@ export function applyUpdate(s: ChatState, u: SessionUpdate): ChatState {
     }
     case "current_mode_update":
       return { ...s, mode: u.currentModeId };
+    case "config_option_update":
+      return { ...s, configOptions: Array.isArray(u.configOptions) ? u.configOptions : [] };
     case "usage_update":
       return { ...s, usage: { used: u.used, size: u.size } };
     case "notice":
@@ -146,6 +180,18 @@ export function applyUpdate(s: ChatState, u: SessionUpdate): ChatState {
     default:
       return s;
   }
+}
+
+/** A tool call id as the agent sent it, when it can be one: a short word, nothing else. */
+function cleanId(raw: unknown): string | undefined {
+  return typeof raw === "string" && /^[\w.:-]{1,128}$/.test(raw) ? raw : undefined;
+}
+
+/** A subagent's name, on one row: no control characters, at most 40 characters. */
+function cleanName(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const name = raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return name || undefined;
 }
 
 /** Most hunks, and lines in all of them, a card shows; a bigger change is allowed or denied whole. */

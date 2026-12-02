@@ -26,12 +26,15 @@ const SUB_GROUPS: Array<[string, string[]]> = [
   ["Permissions", ["dangerous", "trusted", "permissions"]],
   ["Context", ["autoCompact"]],
   ["Project", ["rules", "lspAutoInstall"]],
+  ["Memory", ["memory"]],
   ["Other agents", ["hub"]],
+  ["Threads", ["threads.parallel"]],
   ["Motion", ["animations"]],
   ["Updates", ["updateCheck"]],
   ["Discord", ["discord"]],
   ["Hooks", ["hooks"]],
   ["MCP servers", ["mcp"]],
+  ["Voice", ["voice.url", "voice.model", "voice.language"]],
 ];
 const SUB_OF = new Map(SUB_GROUPS.flatMap(([name, ids]) => ids.map((id) => [id, name] as const)));
 const SUB_ORDER = new Map(SUB_GROUPS.map(([name], i) => [name, i]));

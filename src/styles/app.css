@@ -1,6 +1,8 @@
 /* Shell: sidebar, chat header, buttons, menus. */
 
-.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
+/* The sidebar keeps the width its edge was dragged to (SidebarEdge.tsx), and never takes more than
+   about half of a narrow window. */
+.app { display: grid; grid-template-columns: min(var(--sidebar-w, 248px), 45vw) minmax(0, 1fr); height: 100%; }
 .app.no-sidebar { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
@@ -59,9 +61,24 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 /* ── Sidebar ─────────────────────────────────────────────────────────────── */
 
 .sidebar {
-  display: flex; flex-direction: column; min-height: 0;
+  position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0;
   background: var(--bg); border-right: 1px solid var(--border);
 }
+
+/* The sidebar's edge: the border itself lights up under the pointer and while dragged, like the edge
+   between chats side by side (split.css); the grip is a little wider than the line. */
+.side-edge { position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; z-index: 3; outline: none; touch-action: none; }
+.side-edge::before {
+  content: ""; position: absolute; inset: 0; background: transparent;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.side-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; cursor: col-resize; }
+.side-edge:hover::before { background: var(--text-ghost); }
+.side-edge.is-dragging::before, .side-edge:focus-visible::before { background: var(--blue); }
+/* Let go here and the sidebar closes: it says so by fading back before it goes. */
+.sidebar:has(.side-edge.is-closing) > :not(.side-edge) { opacity: .45; transition: opacity var(--dur-2) var(--ease-out); }
+/* While an edge is dragged, the pointer keeps its shape and no text gets selected on the way. */
+:root.is-resizing, :root.is-resizing * { cursor: col-resize !important; user-select: none !important; }
 
 /* The left end of the window's top row (TitleBar.tsx has the rest). */
 .side-top { height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; }
@@ -96,6 +113,11 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .side-search:has(input:focus-visible) { outline: 1px solid var(--blue); outline-offset: 2px; }
 
 .side-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+/* More chats below: the last rows fade out instead of running into the parts under the list. */
+.side-list.is-more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
 .side-group { margin-top: 14px; }
 .side-group-name {
   margin: 0; padding: 0 8px; height: 26px; line-height: 26px;
@@ -157,7 +179,14 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .dot-running { background: var(--blue); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
 .dot-waiting { background: var(--brass); }
 
+/* Under the chat list: a hairline where the list ends and the fixed parts begin (the other agents
+   on this computer when the hub is on, else Overview, Usage and the rest). */
 .side-bottom { flex-shrink: 0; padding: 8px; }
+.side-agents-box:empty { display: none; }
+.side-agents-box, .side-agents-box:empty + .side-bottom { border-top: 1px solid var(--border); }
+.side-agents-box + .side-bottom { padding-top: 4px; }
+/* A lower window gives the other agents less room. */
+@media (max-height: 820px) { .side-agents-box { max-height: 24%; } }
 
 .rename-input {
   width: 100%; height: 32px; padding: 0 7px;
@@ -200,6 +229,10 @@ button:hover:not(:disabled) .roll-inner { transform: translateY(-50%); }
 .head-rename { max-width: 360px; height: 28px; font-size: 14px; font-weight: 600; }
 .chat-head-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .model-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+/* Thinking on or off: the word stays quiet, the value says it. Only for a model that can be told. */
+.thinking-label { color: var(--text-dim); white-space: nowrap; line-height: 1.4; }
+.thinking-button:hover .thinking-label, .thinking-button[aria-expanded="true"] .thinking-label { color: var(--text-muted); }
+.thinking-value { white-space: nowrap; line-height: 1.4; }
 
 /* ── Picker ──────────────────────────────────────────────────────────────── */
 

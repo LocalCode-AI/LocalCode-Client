@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionUpdate } from "../acp/types";
-import { applyUpdate, emptyChat, endTurn, requestPermission } from "./chat";
+import { applyUpdate, emptyChat, endTurn, requestPermission, thinkingOption } from "./chat";
 
 const text = (t: string): SessionUpdate => ({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: t } });
 const run = (...us: SessionUpdate[]) => us.reduce(applyUpdate, emptyChat());
@@ -91,6 +91,18 @@ describe("applyUpdate", () => {
     const asked = requestPermission(s, req);
     const done = applyUpdate(asked, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
     expect(done.permission).toBeUndefined();
+  });
+
+  it("keeps the config options the agent sends, whole each time, and finds the thinking switch", () => {
+    const thinking = { id: "thinking", name: "Thinking", category: "thought_level", type: "select" as const, currentValue: "auto", options: [{ value: "auto", name: "Auto" }, { value: "off", name: "Off" }] };
+    const s = run({ sessionUpdate: "config_option_update", configOptions: [thinking] });
+    expect(thinkingOption(s)?.currentValue).toBe("auto");
+    // Another model that can not be told: the list is empty, the switch goes.
+    expect(thinkingOption(applyUpdate(s, { sessionUpdate: "config_option_update", configOptions: [] }))).toBeUndefined();
+    // Something that is not a list is no options; one choice is nothing to switch.
+    expect(applyUpdate(s, { sessionUpdate: "config_option_update", configOptions: null as never }).configOptions).toEqual([]);
+    expect(thinkingOption(run({ sessionUpdate: "config_option_update", configOptions: [{ ...thinking, options: [thinking.options[0]] }] }))).toBeUndefined();
+    expect(thinkingOption(run({ sessionUpdate: "config_option_update", configOptions: [{ ...thinking, category: "model" }] }))).toBeUndefined();
   });
 
   it("tracks mode and usage", () => {

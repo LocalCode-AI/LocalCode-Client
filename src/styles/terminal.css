@@ -1,0 +1,94 @@
+/* ── The terminal panel under the chat (Terminal.tsx, state/terminal.ts) ─────────────────────────
+   The user's own shell, one per tab. It sits on the window's ground under a hairline, like the
+   edges between chats; the tab on screen is a small piece of ink that glides from tab to tab, and
+   each tab carries a knot: green while its shell lives, faint once it ended, red when it failed. */
+
+/* Above the winter snow (35), like the other panels: the shell stays clear to read. */
+.term-panel {
+  position: relative; z-index: 36; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg);
+  animation: term-in var(--dur-3) var(--spring) backwards;
+}
+.term-panel.is-leaving { animation: term-out var(--dur-out-3) var(--ease-in) forwards; pointer-events: none; }
+@keyframes term-in { from { opacity: 0; transform: translateY(var(--rise-2)); } }
+@keyframes term-out { to { opacity: 0; transform: translateY(var(--rise-3)); } }
+
+/* The edge above: a hairline, 9 px tall to the pointer; drag it, or focus it and use the arrows. */
+.term-edge { position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 3; outline: none; touch-action: none; }
+.term-edge::before {
+  content: ""; position: absolute; inset: 0; background: var(--border);
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+.term-edge::after { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; cursor: row-resize; }
+.term-edge:hover::before { background: var(--text-ghost); }
+.term-edge.is-dragging::before, .term-edge:focus-visible::before { background: var(--blue); }
+/* Let go here and the panel hides: it says so by fading back before it goes. */
+.term-panel:has(.term-edge.is-hiding) > :not(.term-edge) { opacity: .45; transition: opacity var(--dur-2) var(--ease-out); }
+:root.is-resizing-rows, :root.is-resizing-rows * { cursor: row-resize !important; user-select: none !important; }
+
+/* ── The bar: tabs, New, Send selection, Hide ── */
+
+.term-bar { height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 0 10px 0 14px; }
+.term-tabs {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 2px; min-width: 0; height: 28px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.term-tabs::-webkit-scrollbar { display: none; }
+.term-thumb {
+  position: absolute; top: 0; left: 0; height: 28px; pointer-events: none; transform-origin: 0 0;
+  background: var(--ink); border-radius: var(--radius-inline); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+}
+
+.term-tab { position: relative; flex-shrink: 0; display: flex; align-items: center; height: 28px; border-radius: var(--radius-inline); }
+.term-tab::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--hover); opacity: 0;
+  transition: opacity var(--dur-press) var(--ease-out);
+}
+.term-tab:not(.is-on):hover::before { opacity: 1; }
+.term-tab-pick {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 28px; max-width: 200px; padding: 0 2px 0 10px;
+  background: none; border: 0; border-radius: var(--radius-inline); text-align: left;
+  font-family: var(--font-code); font-size: 12px; letter-spacing: .02em; color: var(--text-muted);
+  transition: color var(--dur-press) var(--ease-out);
+}
+.term-tab:hover .term-tab-pick, .term-tab.is-on .term-tab-pick { color: var(--text-bright); }
+.term-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The knot of a tab: its shell's state, never only by colour (the tab's title says it too). */
+.term-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); transition: background-color var(--dur-2) var(--ease-out); }
+.term-tab.is-live .term-knot { background: var(--green); }
+.term-tab.is-failed .term-knot, .term-knot.is-failed { background: var(--red); }
+
+/* Close shows on the tab on screen, and on hover and focus of the others; always on touch. */
+.term-tab-close { width: 22px; height: 22px; margin-right: 3px; opacity: 0; transition: opacity var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.term-tab.is-on .term-tab-close, .term-tab:hover .term-tab-close, .term-tab:focus-within .term-tab-close { opacity: 1; }
+@media (hover: none) { .term-tab-close { opacity: 1; } }
+
+.term-new { margin-left: 2px; }
+.term-bar-gap { flex: 1; min-width: 8px; }
+.term-send { font-size: 12px; animation: fade-in var(--dur-2) var(--ease-out) backwards; }
+
+/* The header's terminal button while the panel shows this chat's terminal. */
+.term-toggle.is-on { color: var(--text-bright); }
+
+/* ── The shell ── */
+
+.term-body { position: relative; flex: 1; min-height: 0; }
+.term-screen { position: absolute; top: 2px; right: 8px; bottom: 8px; left: 20px; }
+.term-host, .term-host .xterm { width: 100%; height: 100%; }
+.term-host .xterm { padding: 0; }
+/* xterm.js paints its viewport black under the last row; the panel's ground shows there instead. */
+.term-host .xterm .xterm-viewport { background-color: transparent; }
+.term-host .xterm:focus, .term-host .xterm-helper-textarea:focus { outline: none; }
+/* xterm.js fades its scrollbar on its own clock; here it keeps the app's. */
+.term-panel .xterm .xterm-scrollable-element > .visible { transition: opacity var(--dur-press) var(--ease-out); }
+.term-panel .xterm .xterm-scrollable-element > .invisible.fade { transition: opacity var(--dur-2) var(--ease-out); }
+
+/* The shell ended: a quiet line in inline ink over the bottom of the screen, to start again or close. */
+.term-ended {
+  position: absolute; left: 20px; right: 16px; bottom: 10px; z-index: 12; display: flex; align-items: center; gap: 10px;
+  min-height: 32px; padding: 0 6px 0 12px; border-radius: var(--radius-inline);
+  background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light);
+  font-size: 13px; color: var(--text-muted);
+  animation: rise-in var(--dur-3) var(--spring) backwards;
+}
+.term-ended-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

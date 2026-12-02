@@ -78,7 +78,7 @@ describe("a chat row's more button", () => {
     await openMenu("Loader tests");
     expect(menu()).not.toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(items().map((b) => b.textContent)).toEqual(["Pin", "Rename", "Export as Markdown", "Copy folder path", "Delete"]);
+    expect(items().map((b) => b.textContent)).toEqual(["Pin", "Rename", "Fork", "Export as Markdown", "Copy folder path", "Delete"]);
     expect(menu()!.querySelector("[role=separator]")).not.toBeNull();
     // Focus goes to the first item, so the keyboard can go on from there.
     expect(document.activeElement).toBe(item("Pin"));
@@ -207,7 +207,7 @@ describe("the other actions", () => {
   it("has no folder to copy for a quick chat", async () => {
     await act(() => { ui.setAreaValue("chat"); });
     await openMenu("What is a closure");
-    expect(items().map((b) => b.textContent)).toEqual(["Pin", "Rename", "Export as Markdown", "Delete"]);
+    expect(items().map((b) => b.textContent)).toEqual(["Pin", "Rename", "Fork", "Export as Markdown", "Delete"]);
   });
 
   it("renames in place", async () => {

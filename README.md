@@ -35,6 +35,8 @@ Every turn hangs off one thread. The model's thinking, each read, search, edit a
 
 On a longer task the agent keeps a to-do list, and it sits on the thread as a quiet card: a knot per step, hollow while open, blue while it runs, a green check once it is done. The card ticks off in place instead of appearing again. Chats with Claude Code and Codex show their plans the same way.
 
+For a wide search or a question that needs many files read, LocalCode hands the work to a subagent, which keeps the model's context small. Its step opens a branch of its own, one indent to the right, where the subagent's steps come in as live knots. Once it is done the branch folds back into its row and the first lines of its report show; click the row to see the steps and the whole report again. When a step of a subagent needs your answer, the branch opens and the card says which subagent asks.
+
 Went the wrong way? Hover one of your messages and click **Rewind to here**. It asks how far to go back: **Chat and files**, **Chat only** or **Files only**, and says how many files go back. If you changed one of them yourself since the agent did, it names the file first. The turns from that message on glide away and the message lands in the box again, ready to edit and send. Files go back to how they were before that message, also after a restart. Chats with Claude Code or Codex have no rewind: their history lives in that agent, and LocalCode cannot take messages out of it.
 
 <p align="center">
@@ -43,23 +45,89 @@ Went the wrong way? Hover one of your messages and click **Rewind to here**. It 
 
 ### Chats by project
 
-The sidebar groups chats by project folder, and a search field filters them. Hover a chat for its menu: pin it to the top of its area, rename it, export it as Markdown, copy its folder path or delete it. Ctrl+K (Cmd+K on macOS) opens a palette for chats, commands and settings, Ctrl+N starts a new chat and Ctrl+B hides the sidebar. Switching chats moves the old one out and the new one in, in the direction of the list, so you keep your place.
+The sidebar groups chats by project folder, and a search field filters them. Hover a chat for its menu: pin it to the top of its area, rename it, export it as Markdown, copy its folder path or delete it. Ctrl+K (Cmd+K on macOS) opens a palette for chats, commands and settings, Ctrl+N starts a new chat and Ctrl+B hides the sidebar. Drag the sidebar's edge to make it wider or narrower (double click for the usual width, or drag it all the way left to hide it); it keeps that width. Switching chats moves the old one out and the new one in, in the direction of the list, so you keep your place.
+
+The search looks inside the chats too, LocalCode's and those with other agents: from the second letter on, the sidebar lists under the title matches the chats whose messages or answers have every word ("In messages"), each with the line it was found in and the words lit up. The palette (Ctrl+K) shows the same hits as their own section. Enter or a click opens the chat right at that place, the word lit up and a ring of light round it that fades once; Ctrl+click opens it beside the open chat. The agent reads the chats on your computer and keeps them in memory until they change, so the search stays quick with thousands of chats; nothing is sent anywhere.
 
 <p align="center">
   <img src=".github/readme/chat-switch.gif" width="760" alt="Switching between two chats in the api-server folder, in the Winter theme. Fix the crash slides out as Rate limit the login route comes in, and switching back reverses the direction." />
 </p>
 
+### Side by side
+
+Open more chats next to the one on screen: Ctrl+click it in the sidebar (Cmd+click on macOS), pick **Open to the side** in its menu, or drag it into the window. Up to six chats share the window as a grid: three side by side, and a second row when the window is high enough (2 by 2, 3 by 2). Each tile has its own header, conversation and message box, and the one you click into is the open chat, marked by a blue line under its header. Drag the lines between tiles and between the rows to resize them (double click evens them out, the arrow keys work too), drag a tile by its title onto another tile to move it there, and close a tile with its x. A double click on a tile's header, its expand button or Ctrl+Shift+M lets the tile fill the window on its own, and the same brings the grid back. Chats keep working while another tile has the focus; their knot in the sidebar shows when they work or wait for you. Below 1100 px of window width only the focused chat shows, a low window has one row, and the tiles come back when there is room again. Reloading the window keeps the grid as it was; a new start of the app begins with one chat.
+
+### Overview
+
+**Overview** at the foot of the sidebar (also Ctrl+Shift+O or the command palette) shows every chat that works, waits for you or finished in the last hours as a tile: its knot, title, model or agent, folder and branch, its newest step and how many of its to-dos are done. A chat that waits for a permission shows the step with **Allow** and **Deny** right on its tile (once only; a risky step and "always" stay in the chat itself). Click a tile to open the chat, Ctrl+click to open it beside the one that is open. Threads of a coordinator stand together under it. Escape closes the overview.
+
+### Usage
+
+**Usage** at the foot of the sidebar (also the command palette or `/usage` in the message box) shows what LocalCode counted on this computer for today, 7 or 30 days: turns and their time, tokens written and read, files changed, then tokens per day as columns (today in blue), each model's median speed and the tool calls by kind as ranked bars, and the chats by area, chats with other agents included. Point at a column or a bar, or move through the days with the arrow keys, to see its numbers; **Table** shows each chart as a table. The numbers come from the chats the agent keeps anyway; nothing is sent anywhere. Where a number was never recorded (older turns have no model and no time of their own) the page leaves it out and says so.
+
+### Automations
+
+**Automations** at the foot of the sidebar (or in the command palette) runs tasks on their own while LocalCode is open: a prompt, `/review` or one of your own commands, in a project folder, daily or on weekdays at a time, every few hours, or once. Each run starts a new chat named after the automation and the time, so you read what it did and go on from there. The page lists each automation with a knot for its last run (green done, red failed, brass when a run waits for you, breathing blue while one runs), its schedule, its next run and a link to the run's chat (Ctrl+click opens it beside). **Run now** starts one at once, the switch turns one off. Click a row to edit it in place, with the runs it made below.
+
+You choose what a run may do without asking: file changes, shell commands, git, web requests, or single commands such as `npm test`. Everything else waits for your answer in the run's chat, with a notification when the window is in the background; it is never allowed on its own. You also get one when a run is done or fails. A time that passed while the app was closed runs once when it opens again, marked as late. A reload of the window keeps runs going, with their questions, and keeps the page and an automation you were writing. Automations are kept by the agent (`~/.localcode/automations.json`), so `localcode automations` in a terminal lists, adds and runs the same ones.
+
+### Review the changes
+
+Once the agent changed files in a project chat, its header shows how many lines it added and removed, like **+12 −3**. Click it and the changes slide in at the chat's right edge: every file the agent changed in this chat, each change numbered, unified or, where there is room, old and new side by side. Click a line number to comment on that line, Shift+click another to take the lines between; your comments wait under their lines until you click **Send to agent**, which sends them as one message of yours with the file, the lines and what you wrote (while the agent works, it waits for the turn to end). **Revert** next to a change takes just that change back, the button at a file's row the whole file (a file the agent made goes away); both ask first, and a file that changed since you looked is never overwritten. In a chat on a branch of its own the view shows everything the branch changed, also what shell commands wrote. The open view and comments not sent yet survive a reload of the window. The terminal's `/diff` shows the same.
+
 ### A branch of its own
 
 In a git repository, a new project chat offers **Separate branch**. With it on, the first message starts a new branch `localcode/<name>` in a folder of its own (a git worktree in `~/.localcode/worktrees`, outside your repository), and the agent works there. Your folder stays as it is. The branch shows in the chat's header; its menu reviews the changes file by file, merges them into the branch they came from (it asks first and merges nothing when the two conflict), keeps the branch and removes its folder, or discards both. Nothing is merged, pushed or deleted on its own.
 
+### Threads
+
+Type `/threads` and a bigger goal in a project chat, and that chat becomes a coordinator: the model proposes threads, and the plan shows as a card at the end of the chat. Change a thread's title, task or who does it (LocalCode, or Claude Code, Codex and the other agents), add or remove threads, then **Start**. Each LocalCode thread is a chat of its own on a branch of its own; another agent's thread works in your folder. As many run at once as **Settings > Agent > threads at once** allows (1 by default, since a local model serves one request at a time; Ollama serves more with `OLLAMA_NUM_PARALLEL`), the rest wait in line on the card. Each row has a knot that breathes blue while the thread works, turns brass when it waits for you and becomes a green check once it is done, with its branch, its latest step and its state. Click a row to open the thread, Ctrl+click (Cmd+click) to open it beside the coordinator; the branch badge on a row reviews, merges, keeps or discards that thread's branch. A thread's permission card is in its own chat, and the coordinator says that it waits. Once all threads are done the coordinator sums up. In the sidebar the threads sit right under their coordinator, and the card comes back after a restart of the app or a reload.
+
+### Dev servers in the background
+
+When the agent starts a command that keeps running, like a dev server or a watcher, it sits above the message box as a small chip with a live knot and its runtime. Open it for the newest output, stop it with one click, or put a finished one away. It asks like any other command, and it ends with the chat or the agent, child processes included.
+
+### Preview
+
+When a dev server prints its address (`http://localhost:5173/` and the like), its chip offers **Open preview**, and the page opens in a panel at the right edge of the window, beside your chats. The panel has back, forward and reload, an address bar, **Open in your browser** and three sizes: **Wide** fills the panel, **Phone** (390 px) and **Tablet** (820 px) keep their width and scale down to fit. Drag its left edge to make it wider (a double click brings back the usual width); in a narrow window it lies over the chats. Ctrl+Shift+P (Cmd+Shift+P on a Mac) or the command palette opens it for an address you type, such as `localhost:5173` or just `5173`. A step that wrote or read an HTML page, an SVG, a picture or a Markdown file has **Open in preview** at its end: the page shows with its styles, scripts and pictures, and Markdown is drawn by the app. A reload of the window keeps the preview as it was.
+
+The preview is for this computer only. It opens `localhost`, `127.0.0.1` and `[::1]` on any port and refuses every other address, also when a page tries to go there by itself (the window's content policy allows frames for these hosts only). The page runs in a sandboxed frame on its own origin: it cannot navigate the window, open new windows, download files or reach the app, and the app's commands refuse it. Project files come from a small file server of the agent's own, on 127.0.0.1 with a random secret in the address, for the chat's folder only: no dot files or dot folders (`.env`, `.git`), no way out of the folder, and a page shown from there loads nothing from the internet.
+
+### A terminal under the chat
+
+Ctrl+J (Cmd+J on a Mac, Ctrl+` works too), the terminal button in a project chat's header, `/terminal` or the command palette opens your own shell under the chat: PowerShell (pwsh when it is installed) on Windows, your login shell on macOS and Linux. It starts in the chat's folder, or in its worktree when the chat has a branch of its own; a quick chat's terminal starts in your home folder. Several terminals sit side by side as tabs, each with a knot that is green while its shell runs and red when it ended with an error; + opens another one, a middle click or Delete closes one. Drag the edge above it to make it taller (the arrow keys work on the focused edge too, a double click brings back the usual height), or pull it all the way down to hide it. Colours follow the theme, your own themes included.
+
+Copy with Ctrl+Shift+C, or Ctrl+C while text is selected (Cmd+C on a Mac); paste with Ctrl+V. In the terminal, keys such as Ctrl+K or Ctrl+B are the shell's, not the app's. With text selected, **Send selection to chat** puts it into the message you are writing, as a code block; nothing is sent until you send it.
+
+The terminal is yours alone: the agent cannot read or type into it, and nothing of it goes to the model unless you send it. Closing a tab ends its shell and everything started from it (on Windows they share one job object, so a dev server started there ends too); closing the app ends them all. Reloading the page leaves them running, and the terminals come back with their output.
+
+### Talk to it while it works
+
+The message box stays open while the agent works. Enter queues what you type: it waits above the box as a quiet card and goes out when the turn ends, in the order you wrote it. Edit or remove a waiting message there. Ctrl+Enter (Cmd+Enter on a Mac) steers instead: the agent gets the message before its next step, and it shows on the thread as you, steering. Stop leaves the queue paused rather than dropping it, and Resume sends it on. A steer that came after the agent's last step runs right after, so nothing you type is lost. Chats with Claude Code, Codex and the other agents wait for their turn as before.
+
+### Goals over many steps
+
+Type `/goal` and what you want reached (for example `/goal make all parser tests pass --steps 10 --time 30m`), and the agent works toward it on its own, turn after turn. After each turn a short check asks the model whether the goal is reached; if not, the next turn starts with what is still missing. The goal sits above the message box as a quiet card: its knot breathes blue while it works, turns brass when it waits on you (paused, or a permission question) and green once it is met, with the step it is on, its budget and what the last check found. A hairline along its foot fills as the budget is used. Pause, Resume, Edit and Clear are on the card; a goal that used up its budget offers more steps (or time, or tokens). Stop pauses it too. The goal is kept with the chat and comes back paused after a restart. Chats with Claude Code, Codex and the other agents have no goals.
+
+### Side questions and forks
+
+A quick question on the side: type `/btw` and the question (or press Ctrl+Shift+B, Cmd+Shift+B on a Mac). The answer comes in a floating card over the chat, even while the agent works. The model sees the chat but gets no tools, and neither the question nor the answer joins the chat, so its context stays as it was. Ask a follow-up in the card's own field (it sees your earlier side questions), page back with the arrows, and click **Ask in the chat** to send the question to the chat for real. Escape closes the card.
+
+Want to try another way without losing this one? Hover one of your messages and click **Fork from here**, pick **Fork** in a chat's menu in the sidebar, or type `/fork` (also `/branch`, `/fork 2` for up to your second message). The chat up to there is copied into a new chat named "... (fork)", which opens (Ctrl+click opens it beside); the original stays as it is. A fork copies the conversation, not your files. A chat on a branch of its own asks where the fork works: in your folder, or on a new branch that starts where this one is, with its changes. While a turn runs, a fork takes what is finished. Chats with Claude Code, Codex and the other agents have neither.
+
 ### The message box
 
-Type `@` to mention a file from the project, `/` for commands and skills, or attach files with the clip. The chat header holds the mode (Build, Plan or Debug) and the model, and the box shows how much of the model's context the chat already uses.
+Type `@` to mention a file from the project, `/` for commands and skills, or attach files with the clip. Your own commands (Markdown files in `~/.localcode/commands` or a trusted project's `.localcode/commands`) are in the `/` list too. The chat header holds the mode (Build, Plan or Debug), the model and, for a model that can think (Qwen3, DeepSeek R1, gpt-oss and the like), a small **Thinking** switch: auto, on or off, or low, medium and high for gpt-oss. It is set per chat (also with `/think`), and it only shows where the model server really understands it (Ollama, LM Studio 0.4.8 or newer, llama.cpp). The box shows how much of the model's context the chat already uses. Click the count (or type `/context`) to see what fills it: system prompt, project rules, skills, tools, the conversation and attached files, each on one bar and in numbers.
+
+### Dictation
+
+Speak instead of typing: the mic next to the clip (or Ctrl+Shift+D, Cmd+Shift+D on a Mac, also in the command palette) records, a calm meter and the time show while it does, and a second click stops it. The audio goes to your own Whisper server and the text lands in the message box where the cursor was, not sent, so you can edit it first. Escape drops a recording. Switching to another window ends the recording and transcribes what you said; reloading the window drops it, but a transcription already under way still arrives after the reload.
+
+Set the server in Settings, Integrations, Voice: its address (any OpenAI compatible `/v1/audio/transcriptions`, such as speaches or LocalAI; for whisper.cpp's `whisper-server` use `http://127.0.0.1:8080/inference`), the model name it knows and the language (Auto, German or English). Until an address is set the mic stays dim and leads to that setting. The microphone is asked for only the first time you use it; if you deny it, the app says where to allow it. The audio is kept in memory only, never saved, and goes to that address alone (the agent sends it, redirects are not followed). Nothing is downloaded.
 
 ### Skills and settings
 
-The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings opens as a dialog over the chat, with a section for each part (Model and server, Agent, Interface, Integrations, Desktop), small groups inside each section and a search across all of them. It has everything the agent can be configured with: the model server (LM Studio, Ollama or OpenAI compatible) and its address, the model, temperature, answer length, how tools are called, trusted folders, permission rules, animations and the update check. Settings > Agent > Permissions > Rules lists your permission rules (deny, ask, allow; for example `shell(npm test)`, `edit(src/**)` or `git`), removes one with its button and adds one with the field below the list. Settings > Desktop shows the app's version and the agent's, checks for updates and has the switch for notifications. Settings > Integrations > Hooks lists the hooks the agent runs (your own and the open project's, with a note when the folder is not trusted), and Open file opens your config file to change them. Settings > Integrations > MCP servers lists the MCP servers the agent uses (yours and the open project's) with their state: a green knot when connected, blue and breathing while it starts, red with the reason when it failed. Each shows what it runs, how many tools it has and a switch to turn it on or off; switching on a project's server also allows it to start. Servers are added in the agent's config file or the project's `.mcp.json`. When the agent wants to use one of their tools, the permission card shows the server, the tool and its arguments, with "Always allow this tool".
+The Skills page lists your own skills and the current project's. Turn each one on or off, open it to read or edit it, or write a new one. Enabled skills also show up as `/` commands. Settings opens as a dialog over the chat, with a section for each part (Model and server, Agent, Interface, Integrations, Desktop), small groups inside each section and a search across all of them. It has everything the agent can be configured with: the model server (LM Studio, Ollama or OpenAI compatible) and its address, the model, temperature, answer length, how tools are called, trusted folders, permission rules, animations and the update check. Settings > Agent > Memory lists your notes for every project (the bullet points of `~/.localcode/LOCALCODE.md`), adds one with the field below the list and removes one with its button; Open file opens the file for the rest of its text. These notes go with every task, in every project and in quick chats, and where a project's own rules say otherwise, the project wins. `/remember --global <note>` in the message box adds one too. Settings > Agent > Permissions > Rules lists your permission rules (deny, ask, allow; for example `shell(npm test)`, `edit(src/**)` or `git`), removes one with its button and adds one with the field below the list. Settings > Desktop shows the app's version and the agent's, checks for updates and has the switch for notifications. Settings > Integrations > Hooks lists the hooks the agent runs (your own and the open project's, with a note when the folder is not trusted), and Open file opens your config file to change them. Settings > Integrations > MCP servers lists the MCP servers the agent uses (yours and the open project's) with their state: a green knot when connected, blue and breathing while it starts, red with the reason when it failed. Each shows what it runs, how many tools it has and a switch to turn it on or off; switching on a project's server also allows it to start. Servers are added in the agent's config file or the project's `.mcp.json`. **Add browser** below the list adds Microsoft's Playwright MCP server, so the agent can open and use web pages: the button first shows the exact command (`npx @playwright/mcp@0.0.86 --isolated`, version pinned, browser profile kept in memory), who makes it (Microsoft, Apache-2.0) and what it needs (Node.js 20 or newer; npx downloads the package the first time it starts), and only **Add and start** adds it. Nothing is installed or started before that. When the agent wants to use one of their tools, the permission card shows the server, the tool and its arguments, with "Always allow this tool".
 
 <table>
   <tr>
@@ -83,9 +151,47 @@ Settings > Interface > Appearance has three themes: **Dark**, the original; **Li
   <img src=".github/readme/winter.gif" width="760" alt="Winter theme: the pointer sweeps through the falling snow and the flakes make room for it, a click whirls some up, typing Merry Christmas shakes snow off the message box and sending blows the rest away while Claude Code answers." />
 </p>
 
+#### Your own themes
+
+Under the three themes, **New theme** starts a copy of Dark, Light or Winter and puts it in use. Its editor opens right there: a name and nine colours (background, surfaces, text, muted text, lines, blue, green, red and brass), each with a colour picker and a hex field. Every change shows at once on the app behind the dialog, and **Hold to peek** hides the dialog while you hold it. The rest of the palette (hover, the dim text tones, the floating cards, the dimmer behind dialogs, the label on the blue button) is worked out from your colours and kept readable. A contrast check names every text colour below WCAG AA (4.5:1) and offers the nearest colour that passes. Each theme has its own snowfall switch; the font stays the same. **Duplicate**, **Export**, **Delete** and **Import** do what they say. Your themes are kept in the app, like its other settings.
+
+A theme file is plain JSON with colours only, the same format the terminal reads from `~/.localcode/themes/`, so a theme you export here works there too:
+
+<!-- theme-example -->
+```json
+{
+  "name": "Harbor",
+  "base": "dark",
+  "snow": false,
+  "colors": {
+    "bg": "#0F141A",
+    "panel": "#1B232C",
+    "text": "#D5DCE3",
+    "muted": "#9EAAB6",
+    "border": "#27313B",
+    "blue": "#5CB3FF",
+    "green": "#7FD3A6",
+    "red": "#F07F86",
+    "brass": "#E6BE6A"
+  }
+}
+```
+
+`base` is `dark`, `light` or `winter` and decides the material and the seasonal touches. Every colour is a hex value (`#RRGGBB` or `#RGB`); a missing one comes from the base, anything else in the file is ignored, and a value that is not a hex colour refuses the file.
+
 ### Notifications
 
-When LocalCode is in the background and a chat is done, or a chat waits for your answer to a permission question, your system shows a notification such as "Done in Fix the login bug". Events close together come as one notification. A click brings the window forward and opens that chat. Notifications only name the chat (or the agent in a chat with Claude Code, Codex and the others), never what was said. The system asks once whether LocalCode may show them, and Settings > Desktop > Notifications turns them off. On Windows a click works while the notification is on screen, not from the notification center.
+When LocalCode is in the background and a chat is done, a chat waits for your answer to a permission question, or an automation's run fails, your system shows a notification such as "Done in Fix the login bug". Events close together come as one notification. A click brings the window forward and opens that chat. Notifications only name the chat (or the agent in a chat with Claude Code, Codex and the others), never what was said. The system asks once whether LocalCode may show them, and Settings > Desktop > Notifications turns them off. On Windows a click works while the notification is on screen, not from the notification center.
+
+### In the tray
+
+Closing the window (its close button or Alt+F4) hides it, and LocalCode keeps running in the tray (on macOS in the menu bar): running chats, background commands, threads, goals and automations keep working, and notifications still come. The first time, a notification says so. A click on the tray icon, or "Open LocalCode" in its menu, brings the window back as it was; starting LocalCode again does the same instead of opening a second app. "Quit LocalCode" in the tray menu, Ctrl+Q in the window (Cmd+Q on a Mac) or the command palette quits for real: running tasks are stopped and the agent ends cleanly, as closing the window used to do. Updates and restarts still quit for real, and LocalCode Setup asks a running LocalCode to quit the same way. Settings > Desktop > Tray turns "Keep running in the tray when closed" off, and closing the window quits again. A LocalCode started with its own `LOCALCODE_HOME` (tests, a second profile) runs on its own and does not take over the window of another.
+
+### Quick entry
+
+Ctrl+Alt+Space opens a small LocalCode window over whatever app you are in, also from "Quick entry" in the tray icon's menu and in the command palette. Type a question and press Enter: the answer streams below, on a short thread whose knot shows what the chat is doing. Next to the question you pick where it goes, a quick chat (no folder, no tools) or one of your recent project folders; the choice is remembered. Further questions in the window are follow-ups in the same chat, Ctrl+N starts over, and "Open in LocalCode" (Ctrl+O) brings the main window forward with that chat open. A picture pasted with Ctrl+V goes along with the question (PNG, JPEG, GIF or WebP, up to 8 MB). Esc closes the window, and so does a click into another window unless you turn that off. When the agent asks for permission, the window says so and "Answer" takes you to the question in LocalCode.
+
+The chat is a normal LocalCode chat: it shows in the sidebar, and the main window runs it, so a reload of either window loses nothing. Settings > Desktop > Quick entry turns the shortcut off, records another one from the keys you press, and says when another app already has it. Only that one shortcut is registered with the system, nothing else you type is read, and no keys are sent to other apps. Shortcuts the system or most apps use for their own commands (such as Alt+Space or Ctrl+C) are refused. The shortcut works while LocalCode runs. For test runs and screen recordings, `LOCALCODE_NO_GLOBAL_SHORTCUT=1` keeps it off.
 
 ### A short intro
 
@@ -159,7 +265,8 @@ Your code only goes to your model server. The app and its agent connect to:
 - your model server, which is local unless you point it elsewhere;
 - GitHub, at most once every 6 hours, to look for a newer LocalCode release when the update check is on in Settings, and to download it when you click Update;
 - the download of a missing language server the first time one is needed, when "install language servers" is on;
-- web pages, when you ask the agent to look something up.
+- web pages, when you ask the agent to look something up;
+- your own transcription server, with the audio of a dictation, when you set one (Settings, Integrations, Voice).
 
 There is no account, and no API key unless your own OpenAI compatible server asks for one. The fonts and icons are bundled, so the window itself makes no requests.
 
@@ -195,6 +302,8 @@ The build refuses a payload that is not the NSIS setup of the version in `packag
 LOCALCODE_AGENT_JS=/path/to/LocalCode/dist/localcode.js npm run bridge
 npm run dev
 ```
+
+The bridge also runs the terminal panel's shells (`scripts/dev-bridge-term.mjs`), but on plain pipes with a simple line editor in front, since Node has no pseudo terminal: commands and their output work, full-screen programs do not. The app uses a real one.
 
 ### Mock agent
 
@@ -351,4 +460,4 @@ Code signing for macOS (Developer ID and notarization) and Windows is prepared a
 
 LocalCode Desktop is released under the [MIT License](LICENSE), like the [LocalCode CLI](https://github.com/LocalCode-AI/LocalCode) it bundles.
 
-It also ships the Node.js runtime ([MIT License](https://github.com/nodejs/node/blob/main/LICENSE)) to run the agent, and the Instrument Serif font ([SIL Open Font License 1.1](src/assets/fonts/OFL.txt)).
+It also ships the Node.js runtime ([MIT License](https://github.com/nodejs/node/blob/main/LICENSE)) to run the agent, [xterm.js](https://github.com/xtermjs/xterm.js) for the terminal panel (MIT License), [portable-pty](https://github.com/wezterm/wezterm/tree/main/pty) from WezTerm for its shells (MIT License), and the Instrument Serif font ([SIL Open Font License 1.1](src/assets/fonts/OFL.txt)).

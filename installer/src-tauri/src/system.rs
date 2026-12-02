@@ -74,9 +74,40 @@ fn normalise(p: &Path) -> String {
 }
 
 /// Asks a process to close the way the window's close button does (taskkill without /F sends
-/// WM_CLOSE): the app then ends its chats and the agent cleanly.
+/// WM_CLOSE): the app then ends its chats and the agent cleanly. For an app from before the tray;
+/// a newer one only hides its window on that (see `close_way`).
 pub fn ask_to_close(pid: u32) {
     win::ask_to_close(pid);
+}
+
+/// The mutex a LocalCode holds that keeps running in the tray and quits on `--quit`: the
+/// single-instance plugin's, named after the app's identifier (src-tauri/src/tray.rs checks it).
+pub const APP_MUTEX: &str = "ai.localcode.desktop-sim";
+/// What makes a running LocalCode quit: a second start with it is passed on to the running one.
+pub const QUIT_ARG: &str = "--quit";
+
+#[derive(Debug, PartialEq)]
+pub enum CloseWay {
+    /// Start the app with `--quit`: the running one gets it and quits the way its tray's Quit does.
+    QuitArg,
+    /// Send its window a close (an app from before the tray quits on that).
+    CloseWindow,
+}
+
+/// How to close a running LocalCode: one that keeps running in the tray hides its window on a
+/// close and has to be asked to quit; starting an older one with `--quit` would open a second app.
+pub fn close_way(quits_on_arg: bool) -> CloseWay {
+    if quits_on_arg { CloseWay::QuitArg } else { CloseWay::CloseWindow }
+}
+
+/// Whether the running LocalCode is one that quits on `--quit` (it holds APP_MUTEX).
+pub fn app_quits_on_arg() -> bool {
+    win::mutex_exists(APP_MUTEX)
+}
+
+/// Starts `exe --quit`, which hands the request to the running app and ends at once.
+pub fn ask_to_quit(exe: &Path) {
+    win::run_quiet(exe, &[QUIT_ARG]);
 }
 
 #[cfg(windows)]
@@ -186,6 +217,25 @@ mod win {
         out
     }
 
+    pub fn mutex_exists(name: &str) -> bool {
+        use windows_sys::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
+        let name = wide(name);
+        // SAFETY: a NUL-terminated name; the handle, if any, is closed at once.
+        unsafe {
+            let h = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, 0, name.as_ptr());
+            if h.is_null() {
+                return false;
+            }
+            CloseHandle(h);
+            true
+        }
+    }
+
+    pub fn run_quiet(exe: &std::path::Path, args: &[&str]) {
+        // Waited for: it only passes the request on and ends.
+        let _ = std::process::Command::new(exe).args(args).creation_flags(CREATE_NO_WINDOW).output();
+    }
+
     pub fn ask_to_close(pid: u32) {
         // By full path, so no other taskkill on the PATH can stand in for it.
         let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
@@ -215,6 +265,10 @@ mod win {
         Vec::new()
     }
     pub fn ask_to_close(_pid: u32) {}
+    pub fn mutex_exists(_name: &str) -> bool {
+        false
+    }
+    pub fn run_quiet(_exe: &std::path::Path, _args: &[&str]) {}
 }
 
 #[cfg(test)]
@@ -226,6 +280,16 @@ mod tests {
         let dir = default_dir();
         assert!(dir.ends_with(r"\LocalCode"), "{dir}");
         assert!(crate::plan::check_dir(&dir).is_ok() || !cfg!(windows), "{dir}");
+    }
+
+    #[test]
+    fn a_tray_app_is_asked_to_quit_and_an_older_one_to_close_its_window() {
+        assert_eq!(close_way(true), CloseWay::QuitArg);
+        assert_eq!(close_way(false), CloseWay::CloseWindow);
+        // The app's own test (src-tauri/src/tray.rs) checks that its identifier makes this name.
+        assert_eq!(APP_MUTEX, "ai.localcode.desktop-sim");
+        assert_eq!(QUIT_ARG, "--quit");
+        assert!(!win::mutex_exists("localcode-setup-test-no-such-mutex"));
     }
 
     #[test]

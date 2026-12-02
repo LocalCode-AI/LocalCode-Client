@@ -6,6 +6,10 @@ import { Diff } from "./Diff";
 import { Icon } from "./Icon";
 import { Collapse } from "./motion";
 import { Permission } from "./Permission";
+import { useShownChat } from "./shownChat";
+import { chats } from "../state/app";
+import { chatKind } from "../state/group";
+import { canPreviewFile, openPreview } from "../state/preview";
 
 type ToolItem = Extract<Item, { type: "tool" }>;
 
@@ -38,9 +42,13 @@ function ToolRowImpl({ item, waiting }: { item: ToolItem; waiting: boolean }): J
   const state = knotState(item, waiting);
   const hasBody = Boolean(item.output || item.diff);
   const bodyId = `tool-${item.id}`;
+  // A page, picture or Markdown file of the project the step wrote or read opens in the preview.
+  const chatId = useShownChat();
+  const chat = chatId ? chats.value.find((c) => c.id === chatId) : undefined;
+  const file = state === "done" && chat && chatKind(chat) === "code" && canPreviewFile(item.path) ? item.path : null;
 
   return (
-    <div class={`step step-tool knot-${state}`}>
+    <div class={`step step-tool knot-${state}${file ? " has-preview" : ""}`}>
       <span class="knot" aria-hidden="true" />
       {hasBody && !waiting ? (
         <button type="button" class="tool-row" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
@@ -54,6 +62,14 @@ function ToolRowImpl({ item, waiting }: { item: ToolItem; waiting: boolean }): J
           <StatusMark state={state} />
         </div>
       )}
+      {file && chatId ? (
+        <button
+          type="button" class="icon-button step-preview" aria-label={`Open in preview: ${file}`} title="Open in preview"
+          onClick={() => void openPreview({ kind: "file", chatId, path: file })}
+        >
+          <Icon name="preview" size={14} />
+        </button>
+      ) : null}
       {/* The card opens from its knot and folds back into the row once answered. */}
       <Collapse open={waiting} fade><Permission item={item} /></Collapse>
       <Collapse open={open && hasBody && !waiting} id={bodyId}>

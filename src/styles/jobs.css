@@ -1,0 +1,39 @@
+/* Commands left running in the background (a dev server, a watcher), between the conversation and
+   the composer: a quiet chip each, in the code face, with a live knot that breathes while it runs.
+   A chip opens to the newest output in the inline ink, with Stop. Same insets as the composer. */
+
+.jobs-wrap { flex-shrink: 0; width: 100%; max-width: 808px; margin: 0 auto; padding: 0 36px; }
+.jobs { display: flex; flex-direction: column; padding-bottom: 4px; }
+.job { padding: 1px 0; }
+
+.job-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.job-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: calc(100% - 26px); height: 24px; padding: 0 6px 0 8px;
+  background: none; border: 0; border-radius: 6px; text-align: left;
+  font-family: var(--font-code); font-size: 12px; color: var(--text-muted);
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.job-chip:hover, .job-chip[aria-expanded="true"] { background: var(--hover); color: var(--text-bright); }
+.job-chip:active { transform: scale(.97); }
+.job-chip .icon { flex-shrink: 0; color: var(--text-dim); transition: transform var(--dur-1) var(--ease-out); }
+.job-chip[aria-expanded="true"] .icon { transform: rotate(180deg); }
+
+/* The knot: green and breathing while the command lives, faint once it ended, red when it failed. */
+.job-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); transition: background-color var(--dur-2) var(--ease-out); }
+.job.is-running .job-knot { background: var(--green); animation: pulse var(--dur-pulse) var(--ease-wave) infinite; }
+.job.is-failed .job-knot { background: var(--red); }
+
+.job-command { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-time { flex-shrink: 0; }
+.job.is-failed .job-time { color: var(--red); }
+
+/* Stop (or put away) in one click, beside the chip; it shows on hover and focus, and always on touch. */
+.job-quick { width: 24px; height: 24px; flex-shrink: 0; opacity: 0; transition: opacity var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.job-line:hover .job-quick, .job-quick:focus-visible, .job.is-open .job-quick { opacity: 1; }
+@media (hover: none) { .job-quick { opacity: 1; } }
+
+.job-body { padding: 4px 0 8px; }
+.job-output { max-height: 220px; }
+.job-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-top: 6px; }
+.job-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-stop { flex-shrink: 0; }

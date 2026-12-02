@@ -2,9 +2,18 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { activeId, page, settings } from "./state/app";
 import { installShortcuts } from "./keys";
+import { sidebarWidth } from "./state/sidebarWidth";
 import { addAttachments, focusComposer, paletteOpen, sidebarOpen, statusNote } from "./state/ui";
 import { ChatView } from "./ui/ChatView";
 import { installChatSwitch } from "./ui/chatSwitch";
+import { installSplit } from "./state/split";
+import { installOverview } from "./state/overview";
+import { installAutomations } from "./state/automations";
+import { installUsage } from "./state/usage";
+import { installPreview, preview, previewPlace } from "./state/preview";
+import { PreviewPanel } from "./ui/Preview";
+import { installTerminal } from "./state/terminal";
+import { TerminalPanel } from "./ui/Terminal";
 import { browserFiles, inTauri, linkBlock } from "./ui/files";
 import { skipIntro } from "./ui/Intro";
 import { markStarted, rememberMotion, useLeaving, usePageIn } from "./ui/motion";
@@ -12,6 +21,9 @@ import { Palette } from "./ui/Palette";
 import { Settings } from "./ui/Settings";
 import { Sidebar } from "./ui/Sidebar";
 import { Skills } from "./ui/Skills";
+import { Overview } from "./ui/Overview";
+import { Automations } from "./ui/Automations";
+import { Usage } from "./ui/Usage";
 import { Snow } from "./ui/Snow";
 import { Farewell } from "./ui/Farewell";
 import { UpdateDialogHost } from "./ui/UpdateDialog";
@@ -28,20 +40,38 @@ export function App(): JSX.Element {
   useEffect(installShortcuts, []);
   useEffect(markStarted, []);
   useEffect(installChatSwitch, []);
+  useEffect(installSplit, []);
+  useEffect(installOverview, []);
+  useEffect(installAutomations, []);
+  useEffect(installUsage, []);
+  useEffect(installPreview, []);
+  useEffect(installTerminal, []);
   useEffect(installWindowState, []);
   const palette = useLeaving(paletteOpen.value);
   // Settings is a dialog over the chat, which stays where it was behind it.
   const settingsDialog = useLeaving(page.value === "settings");
+  // The preview at the right edge keeps its column while it closes (Preview.tsx).
+  const pv = useLeaving(preview.value);
+  const pvSide = pv.shown && !previewPlace.value.cover;
 
   return (
-    <div class={`app${sidebarOpen.value ? "" : " no-sidebar"}`}>
+    <div
+      class={`app${sidebarOpen.value ? "" : " no-sidebar"}${pv.shown ? (pvSide ? " has-preview" : " preview-cover") : ""}`}
+      style={{ "--sidebar-w": `${sidebarWidth.value}px`, ...(pvSide ? { "--preview-w": `${previewPlace.value.width}px` } : {}) }}
+    >
       {sidebarOpen.value ? <Sidebar /> : null}
       <main class="main">
         {page.value === "chat" || page.value === "settings" ? <ChatView />
           : page.value === "skills" ? <Skills />
+          : page.value === "overview" ? <Overview />
+          : page.value === "automations" ? <Automations />
+          : page.value === "usage" ? <Usage />
           : <OtherPage title={PAGE_TITLE[page.value] ?? page.value} />}
+        {/* The terminal panel under the chat; its shells keep running on the other pages (Terminal.tsx). */}
+        {page.value === "chat" || page.value === "settings" ? <TerminalPanel /> : null}
         {dragging ? <div class="drop-hint" aria-hidden="true"><span>Drop files to attach them</span></div> : null}
       </main>
+      {pv.shown ? <PreviewPanel view={pv.shown} leaving={pv.leaving} onAnimationEnd={pv.onAnimationEnd} /> : null}
       {settingsDialog.shown ? <Settings leaving={settingsDialog.leaving} onAnimationEnd={settingsDialog.onAnimationEnd} /> : null}
       <Snow />
       <UpdateDialogHost />

@@ -1,0 +1,50 @@
+/* ── A subagent's branch (Subagent.tsx) ──────────────────────────────────── */
+
+/* Its row reads like a step's: a chevron that turns as the branch opens, the title, and how many
+   steps it took in the micro face at the right. */
+.subagent-chevron {
+  flex-shrink: 0; width: 14px; margin-left: -2px; display: flex; align-items: center; color: var(--text-faint);
+  transition: transform var(--dur-1) var(--spring);
+}
+.step-subagent.is-open .subagent-chevron { transform: rotate(90deg); }
+.subagent-count { flex-shrink: 0; color: var(--text-faint); }
+
+/* Its own steps: a small thread inside the step, one indent to the right of the turn's, with the
+   same knots. It ends on its last knot: nothing follows a subagent's steps on its branch. */
+.subagent-thread { padding-bottom: 4px; }
+/* The branch opens in a Collapse, which clips: its box reaches a little to the left, so the knots
+   that sit across the branch's line are drawn whole. */
+.step-subagent > .collapse { margin-left: -4px; }
+.step-subagent > .collapse > .collapse-inner { padding-left: 4px; }
+.subagent-starting .tool-title { color: var(--text-faint); }
+/* The knot colours go by a step's own state, never by the running task call they sit in. */
+.subagent-thread .knot-done > .knot, .subagent-thread .knot-cancelled > .knot { background: var(--text-faint); }
+
+/* While the turn runs, each step of a subagent comes in the way the turn's own do: its piece of
+   line grows down, then its knot settles and its row comes in from the thread's side. */
+.turn.is-live .subagent-thread > .step::before {
+  transform-origin: 50% 0;
+  animation: thread-grow var(--dur-3) var(--spring) backwards;
+}
+.turn.is-live .subagent-thread > .step > .knot {
+  animation: knot-in var(--dur-3) var(--spring-soft) backwards;
+  animation-delay: calc(var(--dur-3) / 2);
+}
+.turn.is-live .subagent-thread > .step > .tool-row {
+  animation: step-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-3) / 2);
+}
+/* The knot of a running step keeps breathing after it settled. */
+.turn.is-live .subagent-thread > .knot-running > .knot {
+  animation: knot-in var(--dur-3) var(--spring-soft) backwards, pulse var(--dur-pulse) var(--ease-wave) var(--dur-3) infinite;
+}
+
+/* Folded and done: the first lines of its report, quiet, under the row. */
+.subagent-report {
+  margin: 0; padding: 0 0 8px 20px; font-size: 13px; line-height: 1.5; color: var(--text-muted);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.subagent-report-full { margin: 2px 0 10px; }
+
+/* On a subagent's permission card: who asks, above the title. */
+.permission-from { margin: 0 0 4px; color: var(--text-dim-raised); }

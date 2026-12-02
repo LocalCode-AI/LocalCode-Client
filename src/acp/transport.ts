@@ -158,7 +158,15 @@ function bridgeBackend(ev: AgentEvents, base: string): Backend {
   let markReady: () => void = () => {};
   const ready = new Promise<void>((resolve) => { markReady = resolve; });
   events.addEventListener("open", () => { everOpen = true; down = false; markReady(); });
+  // A page that is going away (a reload) loses its connection on purpose: that is no agent outage,
+  // and reporting one would make this page answer its open questions as cancelled on its way out.
+  let leaving = false;
+  // beforeunload comes first: a navigation can drop the stream before pagehide fires.
+  const leave = () => { leaving = true; events.close(); };
+  addEventListener("beforeunload", leave);
+  addEventListener("pagehide", leave);
   events.addEventListener("error", () => {
+    if (leaving) return;
     // EventSource keeps retrying by itself; report each outage once.
     if (down) return;
     down = true;

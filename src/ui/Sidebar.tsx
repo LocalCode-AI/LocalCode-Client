@@ -8,8 +8,13 @@ import { AGENT_ORDER, areaGroups, chatArea, splitPinned, type ChatGroup } from "
 // The pin goes with the chat: pins.ts drops pins of chats no longer listed.
 import { isPinned, pinned, togglePin } from "../state/pins";
 import { openSkills } from "../state/skills";
+import { toggleOverview } from "../state/overview";
+import { toggleAutomations } from "../state/automations";
+import { SidebarEdge } from "./SidebarEdge";
 import { area, paletteOpen, showNote, sidebarOpen } from "../state/ui";
-import { keyLabel } from "../keys";
+import { commandKey, keyLabel } from "../keys";
+import { canOpenBeside, openBeside, shown } from "../state/split";
+import { ChatDragLayer, consumeDragClick, pressRow } from "./splitDrag";
 import { AREA_ORDER, copyText, exportChat, startAgentChat, startNewChat, switchArea } from "./actions";
 import { AgentPanel, AgentsGroup } from "./Agents";
 import { flip, slide, takeOver } from "./flip";
@@ -18,7 +23,11 @@ import { motionEase, motionMs, motionOff, motionPx, useLeaving } from "./motion"
 import { Segments } from "./Segments";
 import { externalSessions, unopened } from "../state/external";
 import { TerminalSessions } from "./TerminalSessions";
+import { canFork, forkChat } from "../state/fork";
 import { useChatField } from "./useChat";
+import { nestThreads } from "../state/threads";
+import { useContentSearch } from "../state/search";
+import { messageHits, SidebarHits } from "./SearchHits";
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
@@ -53,12 +62,33 @@ function areaStatus(which: Area): "waiting" | "running" | null {
   return out;
 }
 
+/**
+ * Marks the chat list while more of it lies below what shows: its last rows then fade out above
+ * the parts under it (other agents, Overview, Settings), so the list reads as one that goes on.
+ */
+function useMoreBelow(ref: { current: HTMLElement | null }): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => el.classList.toggle("is-more-below", el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    const mo = typeof MutationObserver === "function" ? new MutationObserver(check) : null;
+    mo?.observe(el, { childList: true, subtree: true });
+    return () => { el.removeEventListener("scroll", check); ro?.disconnect(); mo?.disconnect(); };
+  }, []);
+}
+
 export function Sidebar(): JSX.Element {
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
   const list = q ? chats.value.filter((c) => c.title.toLowerCase().includes(q)) : chats.value;
+  // The words inside the chats too, found by the agent (state/search.ts), shown under the titles.
+  const found = useContentSearch(query, 20);
   // In Agents every agent has its heading, with its new chat button, until a search narrows the list.
   // A search keeps the agents whose sessions found on this computer match it.
   const keep: AgentKind[] = !agentKinds.value.length ? []
@@ -82,10 +112,11 @@ export function Sidebar(): JSX.Element {
   };
   // The more button opens the menu and closes it again.
   const openMenu = (chat: ChatSummary, at: MenuAt) => setMenu(at.under && menu?.under && menu.chat.id === chat.id ? null : { chat, ...at });
-  const row = (c: ChatSummary) => (
+  // nested: a coordinator's thread, right under it (state/threads.ts).
+  const row = (c: ChatSummary, nested = false) => (
     <RowWrap key={c.id} id={c.id} grow={fresh(c.id)}>
       <ChatRow
-        chat={c} renaming={renaming === c.id} onRenamed={() => setRenaming(null)}
+        chat={c} nested={nested} renaming={renaming === c.id} onRenamed={() => setRenaming(null)}
         menuOpen={menu?.chat.id === c.id} onMenu={(at) => openMenu(c, at)}
       />
     </RowWrap>
@@ -105,9 +136,11 @@ export function Sidebar(): JSX.Element {
   const agentsBox = useRef<HTMLDivElement>(null);
   useSpotlight(nav);
   useSpotlight(agentsBox);
+  useMoreBelow(nav);
 
   return (
     <aside class="sidebar" aria-label="Chats">
+      <SidebarEdge />
       {/* The left end of the window's top row: it drags the window, its buttons do not. */}
       <div class="side-top" data-tauri-drag-region>
         <span class="brand" data-tauri-drag-region="deep"><LogoMark size={18} /><span>LocalCode</span></span>
@@ -139,6 +172,25 @@ export function Sidebar(): JSX.Element {
             onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
           />
         </label>
+        {/* The pages, where the chats start, as other coding apps keep them; Settings stays at the foot. */}
+        <button
+          type="button" class={`side-action${page.value === "overview" ? " is-active" : ""}`}
+          title={`Overview (${keyLabel("O", true)})`} aria-current={page.value === "overview" ? "page" : undefined} onClick={toggleOverview}
+        >
+          <Icon name="grid" /><span>Overview</span>
+        </button>
+        <button
+          type="button" class={`side-action${page.value === "automations" ? " is-active" : ""}`}
+          aria-current={page.value === "automations" ? "page" : undefined} onClick={toggleAutomations}
+        >
+          <Icon name="clock" /><span>Automations</span>
+        </button>
+        <button
+          type="button" class={`side-action${page.value === "skills" ? " is-active" : ""}`}
+          aria-current={page.value === "skills" ? "page" : undefined} onClick={() => openSkills()}
+        >
+          <Icon name="skill" /><span>Skills</span>
+        </button>
       </div>
 
       <nav class="side-list" ref={nav}>
@@ -146,17 +198,18 @@ export function Sidebar(): JSX.Element {
         {pinnedGroup ? (
           <section class="side-group side-pinned">
             <h2 class="side-group-name">{pinnedGroup.name}</h2>
-            {pinnedGroup.chats.map(row)}
+            {pinnedGroup.chats.map((c) => row(c))}
           </section>
         ) : null}
         {groups.map((g) => (
           <section key={g.key} class="side-group">
             {area.value === "agents" ? <AgentHeading group={g} /> : <h2 class="side-group-name" title={g.title}>{g.name}</h2>}
-            {g.chats.map(row)}
+            {nestThreads(g.chats).map((x) => row(x.chat, x.nested))}
             {area.value === "agents" ? <TerminalSessions agent={g.key as AgentKind} query={q} /> : null}
           </section>
         ))}
-        {q && groups.length === 0 && !pinnedGroup ? <p class="side-none">No chats match "{query.trim()}".</p> : null}
+        <SidebarHits found={found} />
+        {q && groups.length === 0 && !pinnedGroup && !found.busy && !messageHits(found).length ? <p class="side-none">No chats match "{query.trim()}".</p> : null}
         {matchesThere.map((m) => (
           <button key={m.area} type="button" class="side-elsewhere" onClick={() => switchArea(m.area)}>
             {`${m.n} ${m.n === 1 ? "match" : "matches"} in ${areaLabel(m.area)}`}
@@ -169,12 +222,6 @@ export function Sidebar(): JSX.Element {
 
       <div class="side-bottom">
         <button
-          type="button" class={`side-action${page.value === "skills" ? " is-active" : ""}`}
-          onClick={() => openSkills()}
-        >
-          <Icon name="skill" /><span>Skills</span>
-        </button>
-        <button
           type="button" class={`side-action${page.value === "settings" ? " is-active" : ""}`}
           title={`Settings (${keyLabel(",")})`} data-tour="settings" onClick={() => (page.value = "settings")}
         >
@@ -182,6 +229,7 @@ export function Sidebar(): JSX.Element {
         </button>
       </div>
 
+      <ChatDragLayer />
       {rowMenu.shown ? (
         <RowMenu
           menu={rowMenu.shown} onClose={closeMenu} leaving={rowMenu.leaving} onAnimationEnd={rowMenu.onAnimationEnd}
@@ -347,21 +395,29 @@ const rowStatus = (s: ChatState) => (s.permission ? "waiting" : s.running ? "run
  * A chat's row, and beside it (a button may not hold another) its more button, which takes the place
  * of the time while the row is hovered or has the keyboard's focus.
  */
-function ChatRow({ chat, renaming, onRenamed, menuOpen, onMenu }: {
-  chat: ChatSummary; renaming: boolean; onRenamed: () => void; menuOpen: boolean; onMenu: (at: MenuAt) => void;
+function ChatRow({ chat, nested, renaming, onRenamed, menuOpen, onMenu }: {
+  chat: ChatSummary; nested?: boolean; renaming: boolean; onRenamed: () => void; menuOpen: boolean; onMenu: (at: MenuAt) => void;
 }): JSX.Element {
   const status = useChatField(chat.id, rowStatus);
   const active = activeId.value === chat.id && page.value === "chat";
+  // On screen in a column beside the focused one (chats side by side).
+  const beside = !active && page.value === "chat" && shown.value.includes(chat.id);
   const pinnedRow = isPinned(chat.id);
 
   if (renaming) return <RenameInput class="side-row is-editing" value={chat.title} onDone={(t) => { if (t) void renameChat(chat.id, t); onRenamed(); }} />;
 
   return (
-    <div class={`side-item${menuOpen ? " is-menu-open" : ""}`}>
+    <div class={`side-item${menuOpen ? " is-menu-open" : ""}${nested ? " is-thread" : ""}`}>
       <button
-        type="button" class={`side-row${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined}
+        type="button" class={`side-row${active ? " is-active" : ""}${beside ? " is-beside" : ""}`} aria-current={active ? "page" : undefined}
         title={chat.title}
-        onClick={() => void openChat(chat.id)}
+        // Cmd or Ctrl and a click opens it beside the open chat; so does dragging it into the view.
+        onClick={(e) => {
+          if (consumeDragClick(chat.id)) return;
+          if (commandKey(e) && canOpenBeside(chat.id)) openBeside(chat.id);
+          else void openChat(chat.id);
+        }}
+        onPointerDown={(e) => pressRow(e, chat.id, chat.title)}
         onContextMenu={(e) => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }); }}
       >
         {pinnedRow ? <span class="side-row-pin"><Icon name="pin" size={12} /><span class="sr-only">Pinned</span></span> : null}
@@ -466,10 +522,14 @@ function RowMenu({ menu, onClose, onRename, leaving, onAnimationEnd }: {
 
   const folder = chat.cwd.trim();
   const pinnedNow = isPinned(chat.id);
+  const beside = canOpenBeside(chat.id);
+  // Fork: a LocalCode chat only; one on a branch of its own can give the fork a branch too.
+  const forkable = canFork(chat);
+  const forkRows = forkable ? (chat.worktree ? 2 : 1) : 0;
   const copyFolder = async () => { showNote((await copyText(chat.cwd)) ? "Copied" : "Could not copy"); };
 
   // Its real size once it is on screen, so it stays inside the window.
-  const [size, setSize] = useState({ w: MENU_W, h: (folder ? 5 : 4) * MENU_ROW + 19 });
+  const [size, setSize] = useState({ w: MENU_W, h: ((folder ? 5 : 4) + (beside ? 1 : 0) + forkRows) * MENU_ROW + 19 });
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect();
     if (r && r.width && r.height && (r.width !== size.w || r.height !== size.h)) setSize({ w: r.width, h: r.height });
@@ -495,8 +555,19 @@ function RowMenu({ menu, onClose, onRename, leaving, onAnimationEnd }: {
       style={{ left: `${left}px`, top: `${top}px`, transformOrigin: origin, ...(above ? { "--pop-y": "4px" } : {}) }}
       inert={leaving || undefined} onAnimationEnd={onAnimationEnd} onKeyDown={onKeyDown}
     >
+      {beside ? <button type="button" role="menuitem" onClick={() => { onClose(); openBeside(chat.id); }}>Open to the side</button> : null}
       <button type="button" role="menuitem" onClick={() => { togglePin(chat.id); onClose(true); }}>{pinnedNow ? "Unpin" : "Pin"}</button>
       <button type="button" role="menuitem" onClick={onRename}>Rename</button>
+      {forkable ? (
+        <button type="button" role="menuitem" title="A new chat with this conversation; this one stays" onClick={(e) => { onClose(); void forkChat(chat.id, { beside: commandKey(e) }); }}>
+          {chat.worktree ? "Fork in your folder" : "Fork"}
+        </button>
+      ) : null}
+      {forkable && chat.worktree ? (
+        <button type="button" role="menuitem" title="A new chat on a new branch that starts where this one is" onClick={(e) => { onClose(); void forkChat(chat.id, { worktree: true, beside: commandKey(e) }); }}>
+          Fork on a new branch
+        </button>
+      ) : null}
       <button type="button" role="menuitem" onClick={() => { void exportChat(chat.id); onClose(true); }}>Export as Markdown</button>
       {folder ? <button type="button" role="menuitem" onClick={() => { void copyFolder(); onClose(true); }}>Copy folder path</button> : null}
       <div class="row-menu-sep" role="separator" />

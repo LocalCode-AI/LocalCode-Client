@@ -9,30 +9,38 @@ import { chatKind } from "../state/group";
 import { focusComposer, focusSetting } from "../state/ui";
 import { checkNow, updateStatus, type UpdateStatus } from "../state/update";
 import { display, needsRestart, restartApp, setGpu } from "../state/display";
-import { setSnow, setTheme, snow, theme, THEME_LABEL, THEMES, type Theme } from "../state/theme";
+import { activeCustom, setSnow, setTheme, snow, theme, THEME_LABEL, THEMES, type Theme } from "../state/theme";
 import { notificationsOn, setNotifications } from "../state/notify";
 import { requestTour } from "../state/tour";
 import { baseName, inTauri } from "./files";
 import { Icon } from "./Icon";
 import { HooksAction, HooksList } from "./Hooks";
 import { McpAction, McpList } from "./McpServers";
+import { MemoryAction, MemoryList } from "./Memory";
 import { PermissionRules } from "./PermissionRules";
 import { MenuButton, type PickItem } from "./Picker";
 import { Segments } from "./Segments";
+import { YourThemes } from "./Themes";
+import { QUICK_WORDS, QuickEntrySettings } from "./QuickEntrySettings";
+import { TRAY_WORDS, TraySettings } from "./TraySettings";
 import { buildSections, DESKTOP, MORE, searchSections, sectionOf, subGroups } from "./settingsSections";
 
-// Terminal-only: the app has its own mouse handling.
-const TUI_ONLY = new Set(["mouse", "bell"]);
+// Terminal-only: the app has its own mouse handling, and its own themes (Appearance).
+const TUI_ONLY = new Set(["mouse", "bell", "theme"]);
 // The agent's hints for actions describe the terminal's keys; toolMode's starts in lower case.
 const HINT: Record<string, string> = {
   model: "Pick one of the models on the server",
   toolMode: "Auto uses the server's tool API when the model supports it",
   // The field below the list shows an example; a code example in the hint would wrap mid-word.
   permissions: "Allow, ask or deny by tool and command",
+  // The terminal's way to add one is in the hint there; here the field below adds one.
+  memory: "Your notes for every project and chat. A project's own rules win where they differ",
 };
+// An example in an empty field: where a Whisper server usually listens, the model a server takes by default.
+const PLACEHOLDER: Record<string, string> = { "voice.url": "http://127.0.0.1:8080", "voice.model": "whisper-1" };
 // Under "Permissions" the agent's "permission rules" are just the rules.
 const LABEL: Record<string, string> = { permissions: "Rules" };
-const CHOICE_LABEL: Record<string, string> = { lmstudio: "LM Studio", ollama: "Ollama", "openai-compatible": "OpenAI compatible" };
+const CHOICE_LABEL: Record<string, string> = { lmstudio: "LM Studio", ollama: "Ollama", "openai-compatible": "OpenAI compatible", de: "German", en: "English" };
 // What the agent reads as project rules, in its order.
 const RULE_FILES = ["LOCALCODE.md", "AGENTS.md"];
 const SEGMENTS_MAX = 4;
@@ -92,6 +100,8 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
   // The app's own look is not an agent setting: the search finds it by these words.
   const lookFound = searching && APPEARANCE_WORDS.test(query.trim());
   const notifyFound = searching && NOTIFY_WORDS.test(query.trim());
+  const quickFound = searching && QUICK_WORDS.test(query.trim());
+  const trayFound = searching && TRAY_WORDS.test(query.trim());
 
   // Focus goes back where it was, as soon as it starts closing.
   const giveBack = () => {
@@ -204,12 +214,14 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
           <header class="settings-pane-head">
             <h3 class="settings-pane-title">{searching ? "Search" : current.title}</h3>
             <p class="settings-pane-desc" role={searching ? "status" : undefined}>
-              {!searching ? current.description : found.length || notifyFound ? "Matches from every section." : `No settings match "${query.trim()}".`}
+              {!searching ? current.description : found.length || notifyFound || quickFound || trayFound ? "Matches from every section." : `No settings match "${query.trim()}".`}
             </p>
           </header>
           <div class="settings-scroll" ref={scroller}>
             {searching && lookFound ? <Appearance /> : null}
             {searching && notifyFound ? <Notifications /> : null}
+            {searching && trayFound ? <TraySettings /> : null}
+            {searching && quickFound ? <QuickEntrySettings /> : null}
             {searching
               ? found.map((f) => (
                 <section key={f.section.id} class="set-found" aria-label={f.section.title}>
@@ -218,7 +230,7 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
                   {f.about ? <About /> : null}
                 </section>
               ))
-              : current.title === DESKTOP ? <><Graphics /><Notifications /><About /><TourAgain /></>
+              : current.title === DESKTOP ? <><Graphics /><TraySettings /><QuickEntrySettings /><Notifications /><About /><TourAgain /></>
               : current.title === INTERFACE ? <><Appearance />{subGroups(current.rows).map((g, _i, all) => (
                 <section key={g.name} class="set-sub" aria-label={g.name}>
                   {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
@@ -242,16 +254,17 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
 }
 
 const INTERFACE = "Interface";
-const APPEARANCE_WORDS = /theme|appearance|dark|light|white|winter|snow|look|colou?r|christmas|holiday|weihnacht|schnee|hell|dunkel/i;
+const APPEARANCE_WORDS = /theme|appearance|dark|light|white|winter|snow|look|colou?r|christmas|holiday|weihnacht|schnee|hell|dunkel|farbe|contrast|kontrast/i;
 const THEME_HINT: Record<Theme, string> = {
   dark: "The original: a calm dark room for long sessions",
   light: "Warm paper and dark ink, for bright rooms",
   winter: "A clear winter night with snow that plays with your pointer",
 };
 
-/** The app's look: the theme, and the snow that comes with Winter. Kept in this window, not in the agent. */
+/** The app's look: the theme, the snow that comes with Winter, and your own themes. Kept in this window, not in the agent. */
 function Appearance(): JSX.Element {
   const t = theme.value;
+  const own = activeCustom.value;
   return (
     <section class="set-sub" aria-label="Appearance">
       <h4 class="set-sub-name">Appearance</h4>
@@ -259,7 +272,7 @@ function Appearance(): JSX.Element {
         <div class="set-row" data-setting="theme">
           <div class="set-text">
             <span class="set-label" id="set-theme">Theme</span>
-            <span class="set-hint">{THEME_HINT[t]}</span>
+            <span class="set-hint">{own ? `Your theme ${own.name}, made from ${THEME_LABEL[own.base]}` : THEME_HINT[t as Theme]}</span>
           </div>
           <div class="set-control">
             <Segments choices={THEMES} cur={t} labelId="set-theme" pick={(c) => setTheme(c as Theme)} labelOf={(c) => THEME_LABEL[c as Theme]} />
@@ -281,6 +294,7 @@ function Appearance(): JSX.Element {
             </div>
           </div>
         ) : null}
+        <YourThemes />
       </div>
     </section>
   );
@@ -463,6 +477,7 @@ function Row({ s }: { s: SettingView }): JSX.Element {
       {s.id === "permissions" ? <PermissionRules s={s} save={save} /> : null}
       {s.id === "hooks" ? <HooksList /> : null}
       {s.id === "mcp" ? <McpList /> : null}
+      {s.id === "memory" ? <MemoryList setError={setError} /> : null}
     </div>
   );
 }
@@ -513,6 +528,7 @@ function Control({ s, label, labelId, save, setError, setNote }: ControlProps): 
       if (s.id === "rules") return <RulesAction setError={setError} />;
       if (s.id === "hooks") return <HooksAction setError={setError} />;
       if (s.id === "mcp") return <McpAction fallback={s.value} />;
+      if (s.id === "memory") return <MemoryAction fallback={s.value} setError={setError} />;
       return <span class="set-value">{sentenceCase(s.value)}</span>;
     default:
       return null;
@@ -580,6 +596,7 @@ export function Field({ s, labelId, save, setError, setNote }: {
   return (
     <input
       type="text" class={`set-input${number ? " is-number" : ""}`} aria-labelledby={labelId} value={draft} spellcheck={false}
+      placeholder={PLACEHOLDER[s.id]}
       {...(number ? {
         inputMode: "decimal" as const, role: "spinbutton",
         "aria-valuemin": s.min, "aria-valuemax": s.max, "aria-valuenow": Number.isFinite(now) ? now : Number(stored),
@@ -693,12 +710,22 @@ async function findRules(cwd: string): Promise<string | undefined> {
   return undefined;
 }
 
-/** The first start's tour, again: Settings closes and the tour comes in its place. */
+/** The first start's tour, again: Settings closes and the tour comes in its place. And Usage, which
+ *  is looked at now and then, from here (as other apps keep it in their settings), the palette or /usage. */
 function TourAgain(): JSX.Element {
   return (
     <section class="set-sub" aria-label="Help">
       <h4 class="set-sub-name">Help</h4>
       <div class="set-rows">
+        <div class="set-row" data-setting="usage">
+          <div class="set-text">
+            <span class="set-label">Usage</span>
+            <span class="set-hint">Tokens, speed and tools, counted on this computer.</span>
+          </div>
+          <div class="set-control">
+            <button type="button" class="button-quiet" onClick={() => void import("../state/usage").then((u) => u.openUsage())}>Open</button>
+          </div>
+        </div>
         <div class="set-row" data-setting="tour">
           <div class="set-text">
             <span class="set-label">Tour</span>

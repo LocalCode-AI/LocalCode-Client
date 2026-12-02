@@ -98,13 +98,15 @@ export function ShowSidebar(): JSX.Element {
 /**
  * A page's part of the top row, then the window's banners in a strip under it. With the sidebar
  * hidden, the row starts with the mark and the toggle. The row itself and its empty parts drag
- * the window (a double click maximizes); buttons and fields never do.
+ * the window (a double click maximizes); buttons and fields never do. With chats side by side
+ * only the first column's row has the mark and the banners (`first`), so they show once; a tile in
+ * the grid's second row is not part of the top row and drags nothing (`drag`).
  */
-export function PageHead({ children }: { children?: ComponentChildren }): JSX.Element {
+export function PageHead({ children, first = true, drag = true }: { children?: ComponentChildren; first?: boolean; drag?: boolean }): JSX.Element {
   return (
     <>
-      <header class="chat-head" data-tauri-drag-region>
-        {!sidebarOpen.value ? (
+      <header class="chat-head" data-tauri-drag-region={drag || undefined}>
+        {!sidebarOpen.value && first ? (
           <>
             <span class="brand head-brand" data-tauri-drag-region="deep"><LogoMark size={18} /></span>
             <ShowSidebar />
@@ -112,7 +114,7 @@ export function PageHead({ children }: { children?: ComponentChildren }): JSX.El
         ) : null}
         {children}
       </header>
-      <Banners />
+      {first ? <Banners /> : null}
     </>
   );
 }

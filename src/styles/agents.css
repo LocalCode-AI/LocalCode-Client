@@ -2,7 +2,6 @@
 
 .side-agents-box { flex-shrink: 0; max-height: 34%; overflow-y: auto; padding: 0 8px; }
 .side-agents { padding: 6px 0 2px; }
-.side-agents-none { margin: 2px 8px 6px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
 
 /* The knot of the thread, 7 px and square, in the agent's state. */
 .agent-knot { width: 7px; height: 7px; flex-shrink: 0; background: var(--text-faint); }

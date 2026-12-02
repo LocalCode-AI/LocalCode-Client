@@ -122,6 +122,7 @@ export async function exportChat(id: string | null = activeId.value): Promise<vo
   const parts: string[] = [`# ${summary.title}`, "", ...(chatKind(summary) === "code" ? [`Folder: ${projectOf(summary)}`, ...(summary.worktree ? [`Branch: ${summary.worktree.branch}`] : []), ""] : [])];
   for (const it of chatState(id).value.items) {
     if (it.type === "user") parts.push(`## You`, "", it.text, "");
+    else if (it.type === "steer") parts.push(`**You, steering:** ${it.text}`, "");
     else if (it.type === "assistant" && it.text.trim()) parts.push(`## LocalCode`, "", it.text, "");
     else if (it.type === "tool") parts.push(`- ${it.title} (${it.status.replace("_", " ")})`, "");
     else if (it.type === "notice") parts.push(`> ${it.text}`, "");

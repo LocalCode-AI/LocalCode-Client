@@ -1,0 +1,61 @@
+/* Full text search (state/search.ts): what was found, in the palette and the sidebar, and the jump
+   to it in the opened chat. One colour for a found word everywhere: the blue wash of focus, the
+   text at its brightest on it (AA in every theme). */
+
+.found-mark { padding: 0 1px; border-radius: 3px; background: var(--blue-dim); color: var(--text-bright); }
+
+/* The palette: a found chat's line under its title, part of the same row. */
+.picker-item.has-snippet { flex-wrap: wrap; row-gap: 0; }
+.picker-snippet {
+  flex-basis: 100%; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.picker-item.is-active .picker-snippet { color: var(--text-muted); }
+
+/* The sidebar: under the chats whose title matches, the chats that have the words inside. */
+.side-found { transition: opacity var(--dur-2) var(--ease-out); }
+.side-found.is-busy { opacity: .6; }
+.side-hit {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-inline);
+  background: none; text-align: left; color: var(--text); cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out);
+  animation: rise-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--n, 0), 7) * var(--stagger-item));
+}
+.side-hit:hover { background: var(--hover); color: var(--text-bright); }
+.side-hit.is-open { background: var(--border); color: var(--text-bright); }
+.side-hit:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; }
+.side-hit-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.side-hit-title { flex: 1; min-width: 0; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-hit-place {
+  flex-shrink: 1; min-width: 0; max-width: 50%; font-family: var(--font-code); font-size: 11px; letter-spacing: .04em; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.side-hit-line {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: 12.5px; line-height: 18px; color: var(--text-dim); overflow-wrap: anywhere;
+}
+.side-found-none { margin-top: 6px; }
+
+/* The opened chat: the found word lit up until a click in the chat, and one ring of light that
+   settles round it and fades, so the eye lands there. */
+::highlight(lc-found) { background-color: var(--blue-dim); color: var(--text-bright); }
+.found-ring {
+  position: absolute; z-index: 1; box-sizing: content-box; margin: -1px 0 0 -3px; padding: 1px 3px;
+  border-radius: 5px; box-shadow: 0 0 0 1.5px var(--blue); pointer-events: none; opacity: 0;
+  animation: found-ring var(--dur-sweep) var(--ease-out) forwards;
+}
+@keyframes found-ring {
+  0% { opacity: 0; transform: scale(1.25); }
+  30% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+/* Settings > Agent > Memory: your notes for every project, on the same thread as the rules. A note
+   may be a sentence: it wraps instead of being cut. */
+.set-memory .set-list li { align-items: flex-start; }
+.set-memory-text { flex: 1; min-width: 0; padding: 5px 0; font-size: 13px; line-height: 20px; color: var(--text-muted); overflow-wrap: anywhere; }
+.set-memory .set-list li .icon-button { margin-top: 1px; }
+.set-memory .set-rule-add .set-memory-input { font-family: inherit; font-size: 13px; }
+/* Your message's bubble holds the ring when the word is in it. */
+.user-text:has(> .found-ring) { position: relative; }

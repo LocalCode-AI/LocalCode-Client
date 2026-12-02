@@ -28,11 +28,12 @@ export function AgentKnot({ state }: { state: AgentState }): JSX.Element {
 export function AgentsGroup(): JSX.Element | null {
   if (!hubOn.value) return null;
   const rows = agentRows.value;
+  // Nobody else running: no heading and no empty line, so the sidebar keeps that room for chats.
+  if (rows.length === 0) return null;
   const open = agentPanel.value;
   return (
     <section class="side-agents" aria-labelledby="side-agents-label">
       <h2 id="side-agents-label" class="side-group-name">on this computer</h2>
-      {rows.length === 0 ? <p class="side-agents-none">No other agents running.</p> : null}
       {rows.map((r) => (
         <button
           key={r.agent.id} type="button" class={`side-row agent-row${open === r.agent.id ? " is-open" : ""}`} data-agent-id={r.agent.id}
