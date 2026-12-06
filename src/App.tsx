@@ -24,6 +24,9 @@ import { Skills } from "./ui/Skills";
 import { Overview } from "./ui/Overview";
 import { Automations } from "./ui/Automations";
 import { Usage } from "./ui/Usage";
+import { Advent } from "./ui/advent/Advent";
+import { ArrangeBar, FloatFrame } from "./ui/Arrange";
+import { arranging, layout, snapColumns } from "./state/layout";
 import { Snow } from "./ui/Snow";
 import { Farewell } from "./ui/Farewell";
 import { UpdateDialogHost } from "./ui/UpdateDialog";
@@ -53,25 +56,36 @@ export function App(): JSX.Element {
   // The preview at the right edge keeps its column while it closes (Preview.tsx).
   const pv = useLeaving(preview.value);
   const pvSide = pv.shown && !previewPlace.value.cover;
+  // The window's arrangement (state/layout.ts): docked at a side, or floating in Free mode.
+  const l = layout.value;
+  const free = l.mode === "free";
+  const grid = free ? { columns: "minmax(0, 1fr)", areas: '"main"' } : snapColumns(l, { sidebar: sidebarOpen.value, preview: Boolean(pvSide) });
 
   return (
     <div
-      class={`app${sidebarOpen.value ? "" : " no-sidebar"}${pv.shown ? (pvSide ? " has-preview" : " preview-cover") : ""}`}
-      style={{ "--sidebar-w": `${sidebarWidth.value}px`, ...(pvSide ? { "--preview-w": `${previewPlace.value.width}px` } : {}) }}
+      class={`app${sidebarOpen.value ? "" : " no-sidebar"}${pv.shown ? (pvSide ? " has-preview" : " preview-cover") : ""} layout-${l.mode} side-${l.sidebar} pv-${l.preview}${arranging.value ? " is-arranging" : ""}`}
+      style={{
+        "--sidebar-w": `${sidebarWidth.value}px`, ...(pvSide ? { "--preview-w": `${previewPlace.value.width}px` } : {}),
+        gridTemplateColumns: grid.columns, gridTemplateAreas: grid.areas,
+      }}
     >
-      {sidebarOpen.value ? <Sidebar /> : null}
+      {sidebarOpen.value ? (free ? <FloatFrame panel="sidebar"><Sidebar /></FloatFrame> : <Sidebar />) : null}
       <main class="main">
         {page.value === "chat" || page.value === "settings" ? <ChatView />
           : page.value === "skills" ? <Skills />
           : page.value === "overview" ? <Overview />
           : page.value === "automations" ? <Automations />
           : page.value === "usage" ? <Usage />
+          : page.value === "advent" ? <Advent />
           : <OtherPage title={PAGE_TITLE[page.value] ?? page.value} />}
         {/* The terminal panel under the chat; its shells keep running on the other pages (Terminal.tsx). */}
         {page.value === "chat" || page.value === "settings" ? <TerminalPanel /> : null}
         {dragging ? <div class="drop-hint" aria-hidden="true"><span>Drop files to attach them</span></div> : null}
       </main>
-      {pv.shown ? <PreviewPanel view={pv.shown} leaving={pv.leaving} onAnimationEnd={pv.onAnimationEnd} /> : null}
+      {pv.shown ? (free
+        ? <FloatFrame panel="preview"><PreviewPanel view={pv.shown} leaving={pv.leaving} onAnimationEnd={pv.onAnimationEnd} /></FloatFrame>
+        : <PreviewPanel view={pv.shown} leaving={pv.leaving} onAnimationEnd={pv.onAnimationEnd} />) : null}
+      <ArrangeBar />
       {settingsDialog.shown ? <Settings leaving={settingsDialog.leaving} onAnimationEnd={settingsDialog.onAnimationEnd} /> : null}
       <Snow />
       <UpdateDialogHost />

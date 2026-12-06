@@ -29,11 +29,18 @@ afterEach(() => {
 
 const rulesText = () => root.textContent ?? "";
 
+/** Opens a section of the settings dialog by its name. */
+const goTo = async (name: string) => {
+  const b = [...document.querySelectorAll<HTMLButtonElement>(".settings-tab")].find((x) => x.querySelector(".settings-tab-text > span")?.textContent === name);
+  await act(() => { b?.click(); });
+};
+
 describe("project rules in Settings", () => {
   it("in a quick chat says to open a project chat, and looks for no files", async () => {
     app.chats.value = [{ id: "q", title: "Quick", cwd: "", mode: "build", kind: "chat", updatedAt: 1 }];
     app.activeId.value = "q";
     await act(async () => { render(<Settings />, root); });
+    await goTo("Agent");
     expect(rulesText()).toContain("Open a project chat to see its rules.");
     expect(rulesText()).not.toContain("Create with /init");
     expect(completeFiles).not.toHaveBeenCalled();
@@ -43,6 +50,7 @@ describe("project rules in Settings", () => {
     app.chats.value = [{ id: "c", title: "Code", cwd: "/p/api", mode: "build", updatedAt: 1 }];
     app.activeId.value = "c";
     await act(async () => { render(<Settings />, root); });
+    await goTo("Agent");
     await act(async () => { await Promise.resolve(); });
     expect(completeFiles).toHaveBeenCalledWith("/p/api", expect.any(String));
     expect(rulesText()).toContain("Create with /init");

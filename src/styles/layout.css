@@ -1,0 +1,91 @@
+/* ── Arranging the window (state/layout.ts, ui/Arrange.tsx) ──────────────────
+
+   Snap: the sidebar and the preview take named grid areas, at the side each is docked to; App.tsx
+   writes the columns. Free: both float over the chat in frames of their own. Motion only on
+   opacity and transform. */
+
+.app > .sidebar { grid-area: side; }
+.app > .main { grid-area: main; }
+.app > .preview:not(.is-cover) { grid-area: pv; }
+
+/* Docked at the other side: the border and the edge to drag change sides too. */
+.app.layout-snap.side-right > .sidebar { border-right: 0; border-left: 1px solid var(--border); }
+.app.layout-snap.side-right .side-edge { right: auto; left: -1px; }
+.app.layout-snap.pv-left > .preview { border-left: 0; border-right: 1px solid var(--border); }
+.app.layout-snap.pv-left .preview-edge { left: auto; right: -1px; }
+
+/* Free: a frame with a grip on top and a corner to size it. */
+.float-frame {
+  position: fixed; z-index: 40; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  border-radius: var(--radius-float); overflow: hidden; background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-shadow);
+  animation: pop-in var(--dur-3) var(--spring) backwards;
+}
+.float-frame.is-front { z-index: 41; }
+.float-body { flex: 1; min-height: 0; display: flex; }
+.float-body > * { flex: 1; min-width: 0; }
+.float-frame .sidebar, .float-frame .preview { border: 0; }
+.float-frame .preview.is-cover { position: relative; inset: auto; }
+.float-frame :is(.side-edge, .preview-edge) { display: none; }
+.float-grip {
+  flex-shrink: 0; height: 14px; display: grid; place-items: center; cursor: grab; touch-action: none;
+  background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.float-grip:active { cursor: grabbing; }
+.float-corner {
+  position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--text-ghost) 50%, var(--text-ghost) 60%, transparent 60%, transparent 70%, var(--text-ghost) 70%, var(--text-ghost) 80%, transparent 80%);
+}
+.arrange-dots {
+  width: 22px; height: 4px; opacity: .7;
+  background: radial-gradient(circle, var(--text-dim) 1px, transparent 1.5px) 0 0 / 6px 4px repeat-x;
+}
+
+/* The bar while arranging, and the two zones to drop a panel on. */
+.arrange { position: fixed; inset: 0; z-index: 80; pointer-events: none; animation: fade-in var(--dur-2) var(--ease-out) both; }
+.arrange.is-leaving { animation: fade-out-all var(--dur-out-2) var(--ease-in) forwards; }
+@keyframes fade-out-all { to { opacity: 0; } }
+.arrange-bar {
+  pointer-events: auto; position: absolute; left: 50%; top: 52px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px;
+  border-radius: var(--radius-float); background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light), var(--ink-shadow);
+  animation: pop-in var(--dur-3) var(--spring) both;
+}
+.arrange-title { font-size: 13px; font-weight: 600; color: var(--text-bright); }
+.arrange-hint { font-size: 12.5px; color: var(--text-muted); }
+.arrange-chips { display: inline-flex; gap: 8px; }
+.arrange-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px 0 10px; border-radius: 8px; cursor: grab; touch-action: none;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--border); font-size: 12.5px; color: var(--text-bright); user-select: none;
+}
+.arrange-where { font-family: var(--font-code); font-size: 11px; color: var(--text-dim); }
+.arrange-keys { display: inline-flex; }
+.arrange-keys button { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--text-dim); cursor: pointer; }
+.arrange-keys button[aria-pressed="true"] { color: var(--blue); }
+.arrange-keys button:hover { background: var(--hover); color: var(--text-bright); }
+.arrange-zone {
+  position: absolute; top: 0; bottom: 0; width: 33%; display: grid; place-items: center; opacity: 0;
+  border: 1.5px dashed var(--blue); border-radius: var(--radius-float); background: rgb(var(--fg-rgb) / .03);
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.arrange-zone span { font-family: var(--font-code); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+.arrange-zone.is-left { left: 8px; top: 8px; bottom: 8px; }
+.arrange-zone.is-right { right: 8px; top: 8px; bottom: 8px; }
+.arrange-zone.is-live { opacity: .45; }
+.arrange-zone.is-over { opacity: 1; }
+.arrange-ghost {
+  position: fixed; left: 0; top: 0; padding: 6px 12px; border-radius: 8px; background: var(--blue); color: var(--bg);
+  font-size: 12.5px; font-weight: 600; box-shadow: var(--ink-shadow); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-frame, .arrange, .arrange-bar, .arrange.is-leaving { animation: none; }
+  .arrange-zone { transition: none; }
+}
+
+/* With the window's own buttons at the top right (Windows, Linux), whatever sits at the right edge
+   makes room for them: the sidebar docked there, and not the chat or a preview docked left. */
+.chrome-custom .app.layout-snap.side-right > .sidebar .side-top { padding-right: 146px; }
+.chrome-custom .app.layout-snap.side-right .chat-head,
+.chrome-custom .app.layout-snap.side-right .preview-head { padding-right: 12px; }
+.chrome-custom .app.layout-snap.pv-left.has-preview:not(.side-right) .chat-head { padding-right: 146px; }
+.chrome-custom .app.layout-snap.pv-left .preview-head { padding-right: 12px; }

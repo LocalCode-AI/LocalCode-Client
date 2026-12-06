@@ -47,6 +47,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelect
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const open = async () => {
   await act(async () => { render(<Settings />, root); });
+  await goTo("Integrations");
   await flush();
 };
 const addButton = () => [...root.querySelectorAll<HTMLButtonElement>(".mcp-template button")].find((b) => b.textContent === "Add browser") ?? null;
@@ -77,6 +78,12 @@ afterEach(() => {
   render(null, root);
   root.remove();
 });
+
+/** Opens a section of the settings dialog by its name. */
+const goTo = async (name: string) => {
+  const b = [...document.querySelectorAll<HTMLButtonElement>(".settings-tab")].find((x) => x.querySelector(".settings-tab-text > span")?.textContent === name);
+  await act(() => { b?.click(); });
+};
 
 describe("Add browser in Settings > Integrations > MCP servers", () => {
   it("offers the browser under the servers, with what it gives the agent", async () => {

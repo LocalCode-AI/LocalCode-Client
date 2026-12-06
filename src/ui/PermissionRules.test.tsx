@@ -37,7 +37,7 @@ const payload = (row: SettingView) => ({
 let root: HTMLDivElement;
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 const $$ = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)];
-const open = async () => { await act(async () => { render(<Settings />, root); }); };
+const open = async () => { await act(async () => { render(<Settings />, root); }); await goTo("Permissions"); };
 const type = async (text: string) => {
   const input = $<HTMLInputElement>('[aria-label="New rule"]');
   input.value = text;
@@ -62,14 +62,20 @@ afterEach(() => {
   ui.focusSetting.value = null;
 });
 
-describe("Settings > Agent > Permissions > Rules", () => {
-  it("is a row named Rules under Permissions, after the trusted folders, with the kind and the rule", async () => {
+/** Opens a section of the settings dialog by its name. */
+const goTo = async (name: string) => {
+  const b = [...document.querySelectorAll<HTMLButtonElement>(".settings-tab")].find((x) => x.querySelector(".settings-tab-text > span")?.textContent === name);
+  await act(() => { b?.click(); });
+};
+
+describe("Settings > Permissions > Rules", () => {
+  it("is a row named Rules in Permissions, before the trusted folders, with the kind and the rule", async () => {
     await open();
-    const row = $('[aria-label="Permissions"] [data-setting="permissions"]');
+    const row = $('[aria-label="Rules"] [data-setting="permissions"]');
     expect(row).not.toBeNull();
     expect(row.querySelector(".set-label")!.textContent).toBe("Rules");
     expect(row.querySelector(".set-hint")!.textContent).toBe("Allow, ask or deny by tool and command");
-    expect($$('[aria-label="Permissions"] [data-setting]').map((r) => r.dataset.setting)).toEqual(["trusted", "permissions"]);
+    expect($$(".settings-scroll [data-setting]").map((r) => r.dataset.setting)).toEqual(["permissions", "trusted"]);
     // In the order the agent checks them: deny, ask, allow.
     expect($$('[aria-label="Permission rules"] li').map((li) => li.textContent)).toEqual(["Denyshell(rm -rf:*)", "Askgit", "Allowshell(npm test)"]);
   });

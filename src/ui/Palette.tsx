@@ -1,3 +1,5 @@
+import { arranging, resetLayout } from "../state/layout";
+import { adventSeason } from "../state/advent";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { copyLastAnswer, keyLabel } from "../keys";
@@ -119,6 +121,10 @@ function commands(confirmDelete: () => void): Command[] {
     { id: "overview", label: page.value === "overview" ? "Close overview" : "Show overview", hint: keyLabel("O", true), run: toggleOverview },
     // Tasks on a schedule, each run in a chat of its own (Automations.tsx).
     { id: "automations", label: "Automations", run: () => openAutomations() },
+    // Docking the sidebar and the preview, or letting them float (Arrange.tsx).
+    { id: "arrange", label: "Arrange the window", run: () => { arranging.value = true; } },
+    { id: "reset-layout", label: "Reset the window layout", run: resetLayout },
+    ...(adventSeason() ? [{ id: "advent", label: "Advent calendar", run: () => { page.value = "advent"; } }] : []),
     { id: "new-automation", label: "New automation", run: () => openAutomations(true) },
     // What LocalCode counted on this computer (Usage.tsx).
     { id: "usage", label: page.value === "usage" ? "Close usage" : "Show usage", run: toggleUsage },

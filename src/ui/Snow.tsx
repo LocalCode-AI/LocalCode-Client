@@ -2,15 +2,12 @@ import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { snowing } from "../state/theme";
 import { motionOff } from "./motion";
-import { flakeCount, makeWorld, PILE_STEP, setLedge, shake, step, whirl, type World } from "./snowfall";
+import { flakeCount, makeWorld, step, whirl, type World } from "./snowfall";
 
 // The Winter theme's snow (simulation in snowfall.ts), and that of your own themes with snowfall on:
 // one canvas over the app that never takes a click. It runs only with snowfall on and motion
 // allowed, pauses while the window is hidden, and draws at half the rate and with half the flakes
-// where the CPU draws everything.
-
-/** How often the message box is looked up again (it moves with the window and the sidebar). */
-const LEDGE_MS = 400;
+// where the CPU draws everything. Snow only falls: nothing settles on the message box.
 
 export function Snow(): JSX.Element | null {
   if (!snowing.value) return null;
@@ -30,16 +27,7 @@ function SnowCanvas(): JSX.Element {
       const w = window.innerWidth, h = window.innerHeight;
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-      const old = world;
       world = makeWorld(w, h, flakeCount(w, h, software()));
-      world.pile = old.pile;
-      findLedge();
-    };
-    const findLedge = () => {
-      const box = document.querySelector<HTMLElement>(".composer");
-      const r = box?.getBoundingClientRect();
-      // Hidden behind a dialog or not there: nothing to settle on.
-      setLedge(world, r && r.width > 0 && !document.querySelector(".settings-dialog") ? { x: r.left + 10, y: r.top, w: r.width - 20 } : null);
     };
     size();
 
@@ -54,12 +42,6 @@ function SnowCanvas(): JSX.Element {
     };
     const onLeave = () => { world.pointer = null; lastPointer = null; };
     const onDown = (e: PointerEvent) => whirl(world, e.clientX, e.clientY);
-    // Typing in the message box shakes some snow off it; sending (Enter, the send button) blows it away.
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.target as Element | null)?.closest?.(".composer")) return;
-      shake(world, e.key === "Enter" && !e.shiftKey ? 1 : 0.18);
-    };
-    const onClick = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.(".send-button")) shake(world, 1); };
 
     const draw = () => {
       const { w, h } = world;
@@ -71,17 +53,6 @@ function SnowCanvas(): JSX.Element {
         g.fillStyle = `rgb(${rgb} / ${(f.alpha * fade).toFixed(3)})`;
         g.beginPath();
         g.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        g.fill();
-      }
-      const { ledge, pile } = world;
-      if (ledge && pile.some((x) => x > 0.3)) {
-        // The snow on the box: a soft mound along its top edge.
-        g.fillStyle = `rgb(${rgb} / .92)`;
-        g.beginPath();
-        g.moveTo(ledge.x, ledge.y + 1);
-        pile.forEach((hgt, i) => g.lineTo(ledge.x + i * PILE_STEP + PILE_STEP / 2, ledge.y + 1 - hgt));
-        g.lineTo(ledge.x + pile.length * PILE_STEP, ledge.y + 1);
-        g.closePath();
         g.fill();
       }
     };
@@ -103,22 +74,16 @@ function SnowCanvas(): JSX.Element {
       draw();
     };
     raf = requestAnimationFrame(tick);
-    const ledgeTimer = setInterval(findLedge, LEDGE_MS);
     window.addEventListener("resize", size);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     window.addEventListener("pointerdown", onDown, { passive: true });
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("click", onClick, true);
     return () => {
       cancelAnimationFrame(raf);
-      clearInterval(ledgeTimer);
       window.removeEventListener("resize", size);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("click", onClick, true);
     };
   }, []);
   return <canvas ref={ref} class="snow" aria-hidden="true" />;

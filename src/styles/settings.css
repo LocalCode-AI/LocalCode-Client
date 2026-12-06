@@ -348,3 +348,43 @@
 /* Settings > Desktop > Quick entry: the shortcut field while it listens for keys. */
 .quick-record kbd { color: var(--text); }
 .quick-record.is-recording { border-color: var(--blue-dim); color: var(--blue); }
+
+/* Test connection, under the server's address: a quiet button, then each server on a row. */
+.set-conn { grid-column: 1 / -1; margin-top: 10px; }
+.set-conn .set-list li { flex-wrap: wrap; row-gap: 0; padding-block: 4px; }
+.set-conn .set-path { flex: 0 1 auto; max-width: 46%; }
+.set-conn-line { flex: 1 1 260px; min-width: 0; font-size: 12.5px; color: var(--text-muted); }
+.set-conn li.is-off .set-conn-line { color: var(--red); }
+
+/* Each section says where it stands under its name (SettingsOverview.tsx, sectionSummary), so you
+   see the model, the theme or the voice without opening anything. All tabs keep one height, which
+   the knot on the thread counts on. */
+.settings-tabs { --tab-h: 42px; }
+.settings-tab-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.settings-tab .settings-tab-sum { font-size: 11.5px; color: var(--text-dim); }
+.settings-tab.is-on .settings-tab-sum { color: var(--text-muted); }
+@media (max-width: 760px) {
+  .settings-tab .settings-tab-sum { display: none; }
+}
+
+/* Overview: a card per thing changed most, used right there, with the way to its section. */
+.ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 4px 0 24px; }
+.ov-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 12px; border-radius: var(--radius-float);
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--border);
+  animation: rise-in var(--dur-3) var(--spring) backwards;
+}
+.ov-card:nth-child(2) { animation-delay: var(--stagger); }
+.ov-card:nth-child(3) { animation-delay: calc(2 * var(--stagger)); }
+.ov-card:nth-child(4) { animation-delay: calc(3 * var(--stagger)); }
+.ov-card:nth-child(5) { animation-delay: calc(4 * var(--stagger)); }
+.ov-card:nth-child(6) { animation-delay: calc(5 * var(--stagger)); }
+.ov-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ov-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--hover); color: var(--blue); flex-shrink: 0; }
+.ov-title { font-size: 13.5px; font-weight: 600; color: var(--text-bright); }
+.ov-value { margin-left: auto; min-width: 0; font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ov-body .set-conn { margin-top: 0; }
+.ov-line { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+.ov-go { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: auto; }
+@media (prefers-reduced-motion: reduce) { .ov-card { animation: none; } }

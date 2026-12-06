@@ -47,10 +47,10 @@ describe("finding the tour again", () => {
     expect(tour.tourAsked.value).toBe(true);
   });
 
-  it("is a row under Settings > Desktop whose Show again closes Settings and asks for the tour", async () => {
+  it("is a row under Settings > App whose Show again closes Settings and asks for the tour", async () => {
     app.page.value = "settings";
     await act(async () => { render(<Settings />, root); });
-    await act(() => { $$(".settings-tab").find((b) => b.textContent === "Desktop")!.click(); });
+    await act(() => { $$(".settings-tab").find((b) => b.querySelector(".settings-tab-text > span")?.textContent === "App")!.click(); });
     const row = root.querySelector('[data-setting="tour"]')!;
     expect(row.querySelector(".set-label")?.textContent).toBe("Tour");
     const button = [...row.querySelectorAll("button")].find((b) => b.textContent === "Show again")!;

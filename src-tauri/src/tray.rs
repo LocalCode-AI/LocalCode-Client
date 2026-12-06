@@ -255,7 +255,8 @@ mod tests {
     /// through `close`, which never asks it.
     #[test]
     fn quitting_updating_and_restarting_never_ask_the_tray() {
-        let lib = include_str!("lib.rs");
+        // A Windows checkout may have CRLF line ends; the search below reads LF.
+        let lib = include_str!("lib.rs").replace("\r\n", "\n");
         let close = &lib[lib.find("pub(crate) fn close<").unwrap()..];
         let close = &close[..close.find("
 }

@@ -66,7 +66,14 @@ afterEach(() => {
 
 const open = async () => {
   await act(async () => { render(<Settings />, root); });
+  await goTo("Integrations");
   await flush();
+};
+
+/** Opens a section of the settings dialog by its name. */
+const goTo = async (name: string) => {
+  const b = [...document.querySelectorAll<HTMLButtonElement>(".settings-tab")].find((x) => x.querySelector(".settings-tab-text > span")?.textContent === name);
+  await act(() => { b?.click(); });
 };
 
 describe("hooks in settings", () => {

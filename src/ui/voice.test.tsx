@@ -53,6 +53,18 @@ describe("the mic button", () => {
     expect(ui.focusSetting.value).toBe("voice.url");
   });
 
+  it("is ready without a server of yours when the app brings its own speech recognition", async () => {
+    app.settings.value = setting("");
+    voice.voiceBuiltin.value = true;
+    try {
+      await show();
+      expect(button().classList.contains("is-off")).toBe(false);
+      expect(button().getAttribute("aria-label")).toBe("Dictate");
+    } finally {
+      voice.voiceBuiltin.value = false;
+    }
+  });
+
   it("with a server dictates into its own chat, with the shortcut in its title", async () => {
     app.settings.value = setting("http://127.0.0.1:8080");
     await show();

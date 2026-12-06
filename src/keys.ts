@@ -41,12 +41,14 @@ export function shortcutOf(e: KeyboardEvent, mac = isMac): Shortcut | null {
   return PLAIN[k] ?? null;
 }
 
-// These own their Escape (close a list, undo an edit), so it must not also stop the task.
-const OWN_ESCAPE = "[role=listbox], [role=menu], .picker, .row-menu, .palette, input, select, [contenteditable=true], .xterm";
+// These own their Escape (close a list, undo an edit, close a modal dialog), so it must not also stop the task.
+const OWN_ESCAPE = "[role=listbox], [role=menu], .picker, .row-menu, .palette, input, select, [contenteditable=true], .xterm, dialog[open]";
 
 /** Whether Escape is free for the window: closing what is open, or stopping the task. */
 export function escapeApplies(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.isComposing) return false;
+  // A modal dialog closes itself on Escape; the page under it stays.
+  if (document.querySelector("dialog[open]")) return false;
   const target = e.target instanceof Element ? e.target : null;
   return !target?.closest(OWN_ESCAPE);
 }

@@ -11,6 +11,7 @@
   --dur-out-3: 340ms;  /* closing what --dur-3 opened */
   --dur-pulse: 2.2s;   /* a running knot breathing, slow and calm */
   --dur-sweep: 2.4s;   /* one light sweep over a label */
+  --dur-peek: 3.2s;    /* today's gift lifting its lid now and then (advent.css) */
   --dur-ring: 1100ms;  /* one turn of light round the send button */
   --dur-4: 680ms;      /* entrances that carry a view: the turns of a chat switched to, a new chat, a page */
   --dur-5: 1200ms;     /* the slowest: the ghost word behind a new chat, the permission card's edge */

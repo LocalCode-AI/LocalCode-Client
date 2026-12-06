@@ -1,3 +1,4 @@
+import { layout } from "../state/layout";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { SIDEBAR_CLOSE_PX, SIDEBAR_DEFAULT_PX, SIDEBAR_MAX_PX, SIDEBAR_MIN_PX, setSidebarWidth, sidebarWidth } from "../state/sidebarWidth";
@@ -23,11 +24,13 @@ export function SidebarEdge(): JSX.Element {
     el.setPointerCapture?.(e.pointerId);
     const start = e.clientX;
     const from = sidebarWidth.value;
+    // Docked at the right (state/layout.ts), the edge is at its left: dragging left makes it wider.
+    const flip = layout.peek().mode === "snap" && layout.peek().sidebar === "right" ? -1 : 1;
     let wants = from;
     setDragging(true);
     document.documentElement.classList.add("is-resizing");
     const drag = (m: PointerEvent) => {
-      wants = from + m.clientX - start;
+      wants = from + (m.clientX - start) * flip;
       setClosing(wants < SIDEBAR_CLOSE_PX);
       setSidebarWidth(wants, false);
     };

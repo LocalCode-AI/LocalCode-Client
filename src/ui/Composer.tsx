@@ -14,6 +14,8 @@ import { CountUp, motionEase, motionMs, motionOff, Roll, Swap, useLeaving, useMa
 import { Picker, pickerKey, type PickItem } from "./Picker";
 import { useChatField } from "./useChat";
 import { ContextMeter } from "./ContextMeter";
+import { UsageRing } from "./UsageRing";
+import { AcceptEditsChip } from "./AcceptEdits";
 import { toggleContext } from "../state/context";
 import { openUsage } from "../state/usage";
 import { terminalAvailable } from "../state/terminal";
@@ -382,6 +384,10 @@ export function Composer({ cwd, kind = "code", agent, centred = false, chatId }:
                 </button>
               </span>
             ) : null}
+            {/* Accept edits, as in Claude Code: only in a LocalCode chat with a folder. */}
+            {kind === "code" && !agent ? <AcceptEditsChip chatId={id} /> : null}
+            {/* What LocalCode used today against your usual day; a click shows the week and the month. */}
+            <UsageRing openUsage={openUsage} />
             {/* The token counter opens what fills the context; a chat with another agent has no breakdown. */}
             {agent ? (usage ? (
               <span class="usage-label micro" title={`${tokens(usage.used)} of ${tokens(usage.size)} tokens of context used`}>

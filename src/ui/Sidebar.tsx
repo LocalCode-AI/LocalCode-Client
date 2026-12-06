@@ -10,6 +10,8 @@ import { isPinned, pinned, togglePin } from "../state/pins";
 import { openSkills } from "../state/skills";
 import { toggleOverview } from "../state/overview";
 import { toggleAutomations } from "../state/automations";
+import { adventSeason, doorWaiting, toggleAdvent } from "../state/advent";
+import { foldedAgents, toggleAgentFold } from "../state/collapsedAgents";
 import { SidebarEdge } from "./SidebarEdge";
 import { area, paletteOpen, showNote, sidebarOpen } from "../state/ui";
 import { commandKey, keyLabel } from "../keys";
@@ -19,7 +21,7 @@ import { AREA_ORDER, copyText, exportChat, startAgentChat, startNewChat, switchA
 import { AgentPanel, AgentsGroup } from "./Agents";
 import { flip, slide, takeOver } from "./flip";
 import { Icon, LogoMark } from "./Icon";
-import { motionEase, motionMs, motionOff, motionPx, useLeaving } from "./motion";
+import { Collapse, motionEase, motionMs, motionOff, motionPx, useLeaving } from "./motion";
 import { Segments } from "./Segments";
 import { externalSessions, unopened } from "../state/external";
 import { TerminalSessions } from "./TerminalSessions";
@@ -191,6 +193,15 @@ export function Sidebar(): JSX.Element {
         >
           <Icon name="skill" /><span>Skills</span>
         </button>
+        {/* December's calendar; the candle glows while today's door waits. */}
+        {adventSeason() ? (
+          <button
+            type="button" class={`side-action side-advent${page.value === "advent" ? " is-active" : ""}`}
+            aria-current={page.value === "advent" ? "page" : undefined} onClick={toggleAdvent}
+          >
+            <Icon name="gift" /><span>Advent</span>{doorWaiting() ? <i class="side-candle" aria-label="A door waits" /> : null}
+          </button>
+        ) : null}
       </div>
 
       <nav class="side-list" ref={nav}>
@@ -201,13 +212,29 @@ export function Sidebar(): JSX.Element {
             {pinnedGroup.chats.map((c) => row(c))}
           </section>
         ) : null}
-        {groups.map((g) => (
-          <section key={g.key} class="side-group">
-            {area.value === "agents" ? <AgentHeading group={g} /> : <h2 class="side-group-name" title={g.title}>{g.name}</h2>}
-            {nestThreads(g.chats).map((x) => row(x.chat, x.nested))}
-            {area.value === "agents" ? <TerminalSessions agent={g.key as AgentKind} query={q} /> : null}
-          </section>
-        ))}
+        {groups.map((g) => {
+          if (area.value !== "agents") {
+            return (
+              <section key={g.key} class="side-group">
+                <h2 class="side-group-name" title={g.title}>{g.name}</h2>
+                {nestThreads(g.chats).map((x) => row(x.chat, x.nested))}
+              </section>
+            );
+          }
+          // An agent folded away keeps only the chat that is open; a search shows everything.
+          const folded = !q && foldedAgents.value.includes(g.key);
+          const open = folded ? g.chats.find((c) => c.id === activeId.value) : undefined;
+          return (
+            <section key={g.key} class={`side-group${folded ? " is-folded" : ""}`}>
+              <AgentHeading group={g} folded={folded} />
+              <Collapse open={!folded}>
+                {nestThreads(g.chats).map((x) => row(x.chat, x.nested))}
+                <TerminalSessions agent={g.key as AgentKind} query={q} />
+              </Collapse>
+              {open ? row(open) : null}
+            </section>
+          );
+        })}
         <SidebarHits found={found} />
         {q && groups.length === 0 && !pinnedGroup && !found.busy && !messageHits(found).length ? <p class="side-none">No chats match "{query.trim()}".</p> : null}
         {matchesThere.map((m) => (
@@ -242,7 +269,7 @@ export function Sidebar(): JSX.Element {
 }
 
 /** An agent's heading in Agents: its name, whether it is installed, and a new chat with it. */
-function AgentHeading({ group }: { group: ChatGroup }): JSX.Element {
+function AgentHeading({ group, folded }: { group: ChatGroup; folded: boolean }): JSX.Element {
   const kind = group.key as AgentKind;
   const info = agentKinds.value.find((k) => k.kind === kind);
   const missing = info ? !info.available : false;
@@ -250,7 +277,14 @@ function AgentHeading({ group }: { group: ChatGroup }): JSX.Element {
   return (
     <div class={`side-agent-head${missing ? " is-missing" : ""}`}>
       <h2 class="side-group-name" title={missing ? info?.setup : undefined}>
-        <span class={`agent-mark agent-${kind}`} aria-hidden="true" />{name}
+        <button
+          type="button" class="side-fold" aria-expanded={!folded} title={folded ? `Show the chats with ${name}` : `Fold the chats with ${name} away`}
+          onClick={() => toggleAgentFold(kind)}
+        >
+          <span class="side-fold-chevron" aria-hidden="true" />
+          <span class={`agent-mark agent-${kind}`} aria-hidden="true" />{name}
+          {folded && group.chats.length ? <span class="side-fold-count">{group.chats.length}</span> : null}
+        </button>
         {missing ? <span class="side-agent-missing">not installed</span> : null}
       </h2>
       <button

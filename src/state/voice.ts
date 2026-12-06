@@ -28,11 +28,34 @@ const IDLE: VoiceState = { phase: "idle", chatId: null, startedAt: 0 };
 
 export const voice = signal<VoiceState>(IDLE);
 
-/** Whether a transcription server is set: without one the mic button only says how to set it up. */
-export const voiceReady = computed(() => {
+/** Whether you set a transcription server of your own (Settings, Integrations, Voice). */
+export const voiceOwnServer = computed(() => {
   const s = settings.value?.settings.find((x) => x.id === "voice.url");
   return typeof s?.raw === "string" && s.raw.trim() !== "";
 });
+
+/**
+ * Whether the installed app brings its own speech recognition (whisper.cpp and a model, started on
+ * the first dictation by src-tauri/src/voice.rs). Asked once at start; false in a plain browser.
+ */
+export const voiceBuiltin = signal(false);
+void (async () => {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    voiceBuiltin.value = await invoke<boolean>("voice_builtin_available");
+  } catch { /* an older shell: only your own server */ }
+})();
+
+/** Whether dictation works: your own server, or the app's. Without either the mic button says how to set one up. */
+export const voiceReady = computed(() => voiceOwnServer.value || voiceBuiltin.value);
+
+/** The app's own speech server, started now if needed; undefined when yours is set or the app has none. */
+async function builtinAddress(): Promise<string | undefined> {
+  if (voiceOwnServer.peek() || !voiceBuiltin.peek()) return undefined;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return (await invoke<string | null>("voice_builtin")) ?? undefined;
+}
 
 /** The longest recording; it is stopped and transcribed then. */
 export const MAX_RECORD_MS = 5 * 60_000;
@@ -247,7 +270,16 @@ async function transcribe(chatId: string, wav: Uint8Array): Promise<void> {
   const id = `dictation-${Date.now().toString(36)}-${(++seq).toString(36)}`;
   current = id;
   remember({ id, chatId });
-  await settle(id, chatId, c.request<{ text: string }>("_localcode/voice/transcribe", { id, audio: toBase64(wav), mime: "audio/wav" }));
+  let local: string | undefined;
+  try {
+    local = await builtinAddress();
+  } catch (e) {
+    voice.value = IDLE;
+    forget();
+    showNote(typeof e === "string" && e ? e : "Speech recognition did not start.");
+    return;
+  }
+  await settle(id, chatId, c.request<{ text: string }>("_localcode/voice/transcribe", { id, audio: toBase64(wav), mime: "audio/wav", ...(local ? { local } : {}) }));
 }
 
 /**

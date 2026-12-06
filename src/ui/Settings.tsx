@@ -1,3 +1,4 @@
+import { arranging, layout } from "../state/layout";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { SettingView } from "../acp/types";
@@ -20,13 +21,17 @@ import { MemoryAction, MemoryList } from "./Memory";
 import { PermissionRules } from "./PermissionRules";
 import { MenuButton, type PickItem } from "./Picker";
 import { Segments } from "./Segments";
+import { ConnectionTest } from "./ConnectionTest";
 import { YourThemes } from "./Themes";
 import { QUICK_WORDS, QuickEntrySettings } from "./QuickEntrySettings";
 import { TRAY_WORDS, TraySettings } from "./TraySettings";
-import { buildSections, DESKTOP, MORE, searchSections, sectionOf, subGroups } from "./settingsSections";
+import { APPEARANCE, buildSections, DESKTOP, MORE, namesSection, OVERVIEW, searchSections, sectionOf, subGroups, VOICE } from "./settingsSections";
+import { sectionSummary, SettingsOverview } from "./SettingsOverview";
+import { voiceBuiltin, voiceOwnServer } from "../state/voice";
 
-// Terminal-only: the app has its own mouse handling, and its own themes (Appearance).
-const TUI_ONLY = new Set(["mouse", "bell", "theme"]);
+// Terminal-only: the app has its own mouse handling and its own themes (Appearance); vim keys and the
+// status line under the prompt are the terminal's.
+const TUI_ONLY = new Set(["mouse", "bell", "theme", "vimMode", "statusLine", "statusLineCommand"]);
 // The agent's hints for actions describe the terminal's keys; toolMode's starts in lower case.
 const HINT: Record<string, string> = {
   model: "Pick one of the models on the server",
@@ -74,7 +79,7 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
   const payload = settings.value;
   const list = shownSettings(payload?.settings ?? []);
   const sections = buildSections(payload?.groups ?? [], list);
-  const [picked, setPicked] = useState<string | null>(() => sectionOf(sections, focusSetting.peek() ?? "") ?? lastSection);
+  const [picked, setPicked] = useState<string | null>(() => sectionOf(sections, focusSetting.peek() ?? "") ?? lastSection ?? OVERVIEW);
   const current = sections.find((x) => x.id === picked) ?? sections[0];
   const [query, setQuery] = useState("");
   // Bumped on every switch of the right side, which then slides in; the first view comes with the dialog.
@@ -98,10 +103,12 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
   const searching = query.trim() !== "";
   const found = searching ? searchSections(sections, query, desktopHint) : [];
   // The app's own look is not an agent setting: the search finds it by these words.
-  const lookFound = searching && APPEARANCE_WORDS.test(query.trim());
-  const notifyFound = searching && NOTIFY_WORDS.test(query.trim());
-  const quickFound = searching && QUICK_WORDS.test(query.trim());
-  const trayFound = searching && TRAY_WORDS.test(query.trim());
+  const lookFound = searching && (APPEARANCE_WORDS.test(query.trim()) || namesSection(APPEARANCE, query));
+  const appNamed = searching && namesSection(DESKTOP, query);
+  const notifyFound = searching && (NOTIFY_WORDS.test(query.trim()) || appNamed);
+  const quickFound = searching && (QUICK_WORDS.test(query.trim()) || appNamed);
+  const trayFound = searching && (TRAY_WORDS.test(query.trim()) || appNamed);
+  const voiceFound = searching && namesSection(VOICE, query);
 
   // Focus goes back where it was, as soon as it starts closing.
   const giveBack = () => {
@@ -202,7 +209,11 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
                     type="button" class={`settings-tab${on ? " is-on" : ""}`} data-section={i}
                     aria-current={on ? "true" : undefined} onClick={() => show(x.id)}
                   >
-                    <Icon name={x.icon} size={15} /><span>{x.title}</span>
+                    <Icon name={x.icon} size={15} />
+                    <span class="settings-tab-text">
+                      <span>{x.title}</span>
+                      {sectionSummary(x.title) ? <span class="settings-tab-sum">{sectionSummary(x.title)}</span> : null}
+                    </span>
                   </button>
                 </li>
               );
@@ -222,6 +233,7 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
             {searching && notifyFound ? <Notifications /> : null}
             {searching && trayFound ? <TraySettings /> : null}
             {searching && quickFound ? <QuickEntrySettings /> : null}
+            {searching && voiceFound ? <VoiceNote /> : null}
             {searching
               ? found.map((f) => (
                 <section key={f.section.id} class="set-found" aria-label={f.section.title}>
@@ -230,8 +242,10 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
                   {f.about ? <About /> : null}
                 </section>
               ))
-              : current.title === DESKTOP ? <><Graphics /><TraySettings /><QuickEntrySettings /><Notifications /><About /><TourAgain /></>
-              : current.title === INTERFACE ? <><Appearance />{subGroups(current.rows).map((g, _i, all) => (
+              : current.title === OVERVIEW ? <SettingsOverview go={show} />
+              : current.title === DESKTOP ? <><Notifications /><TraySettings /><QuickEntrySettings /><Graphics /><Parts rows={current.rows} /><About /><TourAgain /></>
+              : current.title === VOICE ? <><VoiceNote /><Parts rows={current.rows} /></>
+              : current.title === APPEARANCE ? <><Appearance />{subGroups(current.rows).map((g, _i, all) => (
                 <section key={g.name} class="set-sub" aria-label={g.name}>
                   {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
                   <div class="set-rows">{g.rows.map((s) => <Row key={s.id} s={s} />)}</div>
@@ -253,7 +267,43 @@ export function Settings({ leaving = false, onAnimationEnd }: { leaving?: boolea
   );
 }
 
-const INTERFACE = "Interface";
+/** A section's rows in their titled parts. */
+function Parts({ rows }: { rows: SettingView[] }): JSX.Element {
+  return (
+    <>
+      {subGroups(rows).map((g, _i, all) => (
+        <section key={g.name} class="set-sub" aria-label={g.name}>
+          {all.length > 1 || g.name !== MORE ? <h4 class="set-sub-name">{g.name}</h4> : null}
+          <div class="set-rows">{g.rows.map((s) => <Row key={s.id} s={s} />)}</div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Voice: whether dictation works now, and with what, above the settings for a server of your own. */
+function VoiceNote(): JSX.Element {
+  const own = voiceOwnServer.value, built = voiceBuiltin.value;
+  return (
+    <section class="set-sub" aria-label="Dictation">
+      <h4 class="set-sub-name">Dictation</h4>
+      <div class="set-rows">
+        <div class="set-row" data-setting="voice-status">
+          <div class="set-text">
+            <span class="set-label">{own ? "Your server" : built ? "Ready, on this computer" : "Not set up"}</span>
+            <span class="set-hint">
+              {own
+                ? "Dictation goes to the server below. Leave the address empty to use the speech recognition that comes with the app."
+                : built
+                  ? "The app brings Whisper and starts it on this computer on the first dictation. Press the mic in the message box, or Ctrl+Shift+D. Nothing leaves this computer."
+                  : "Set the address of a Whisper server below to dictate."}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 const APPEARANCE_WORDS = /theme|appearance|dark|light|white|winter|snow|look|colou?r|christmas|holiday|weihnacht|schnee|hell|dunkel|farbe|contrast|kontrast/i;
 const THEME_HINT: Record<Theme, string> = {
   dark: "The original: a calm dark room for long sessions",
@@ -269,6 +319,17 @@ function Appearance(): JSX.Element {
     <section class="set-sub" aria-label="Appearance">
       <h4 class="set-sub-name">Appearance</h4>
       <div class="set-rows">
+        <div class="set-row" data-setting="layout">
+          <div class="set-text">
+            <span class="set-label">Window layout</span>
+            <span class="set-hint">
+              {layout.value.mode === "free" ? "Free: the sidebar and the preview float where you put them" : `Snap: the sidebar at the ${layout.value.sidebar}, the preview at the ${layout.value.preview}`}
+            </span>
+          </div>
+          <div class="set-control">
+            <button type="button" class="button-quiet" onClick={() => { page.value = "chat"; arranging.value = true; }}>Arrange</button>
+          </div>
+        </div>
         <div class="set-row" data-setting="theme">
           <div class="set-text">
             <span class="set-label" id="set-theme">Theme</span>
@@ -282,7 +343,7 @@ function Appearance(): JSX.Element {
           <div class="set-row" data-setting="snow">
             <div class="set-text">
               <span class="set-label" id="set-snow">Snowfall</span>
-              <span class="set-hint">Flakes drift around your pointer, settle on the message box and shake off as you type. Off with animations off.</span>
+              <span class="set-hint">Flakes drift around your pointer and swirl where you click. Off with animations off.</span>
             </div>
             <div class="set-control">
               <button
@@ -478,6 +539,7 @@ function Row({ s }: { s: SettingView }): JSX.Element {
       {s.id === "hooks" ? <HooksList /> : null}
       {s.id === "mcp" ? <McpList /> : null}
       {s.id === "memory" ? <MemoryList setError={setError} /> : null}
+      {s.id === "url" ? <ConnectionTest /> : null}
     </div>
   );
 }

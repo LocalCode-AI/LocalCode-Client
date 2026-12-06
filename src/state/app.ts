@@ -15,7 +15,7 @@ import { loadDisplay } from "./display";
 import { initUpdates } from "./update";
 import { initNotifications, notifyEvent, type ChatInfo } from "./notify";
 
-export type Page = "chat" | "settings" | "skills" | "agents" | "overview" | "automations" | "usage";
+export type Page = "chat" | "settings" | "skills" | "agents" | "overview" | "automations" | "usage" | "advent";
 export interface AgentStatus { running: boolean; error: string | null }
 
 export const chats = signal<ChatSummary[]>([]);

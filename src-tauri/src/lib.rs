@@ -1,5 +1,7 @@
 mod agent;
 mod display;
+mod images;
+mod voice;
 mod notify;
 mod quick;
 mod terminal;
@@ -49,6 +51,7 @@ pub fn run() {
         .manage(Closing::default())
         .manage(update::Updates::default())
         .manage(terminal::Terminals::default())
+        .manage(voice::LocalWhisper::default())
         .invoke_handler(tauri::generate_handler![
             agent::agent_send,
             agent::agent_restart,
@@ -57,6 +60,9 @@ pub fn run() {
             save_markdown,
             themes::save_theme,
             themes::open_theme,
+            images::save_image,
+            voice::voice_builtin,
+            voice::voice_builtin_available,
             update::update_check,
             update::update_download,
             update::update_restart,
@@ -149,6 +155,8 @@ pub fn run() {
             // The terminals' shells and all they started end with the app.
             terminal::close_all(app);
             app.state::<agent::Agent>().stop();
+            // The bundled speech server, if a dictation started it (voice.rs).
+            app.state::<voice::LocalWhisper>().stop();
         }
         _ => {}
     });

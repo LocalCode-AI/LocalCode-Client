@@ -16,6 +16,10 @@ installer/src-tauri/gen/
 src-tauri/resources/agent/
 src-tauri/resources/agent.tmp/
 
+# The bundled speech recognition (made by scripts/bundle-whisper.mjs)
+src-tauri/resources/whisper/
+src-tauri/resources/whisper.tmp/
+
 # Private notes and plans
 docs/
 

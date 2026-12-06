@@ -252,6 +252,13 @@ jobs:
           path: ~/.cache/localcode-desktop/node
           key: node-archives-${{ runner.os }}-${{ hashFiles('scripts/agent-version.json') }}
 
+      # whisper.cpp and the Whisper model for dictation without a server of your own; bundle-whisper
+      # checks every file against its pins, so the cache only saves the download.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/localcode-desktop/whisper
+          key: whisper-${{ runner.os }}-${{ hashFiles('scripts/bundle-whisper.mjs') }}
+
       - run: npm ci
 
       - name: Check out the CLI
@@ -266,6 +273,9 @@ jobs:
 
       - name: Bundle the agent
         run: node scripts/bundle-agent.mjs --target "${{ matrix.target }}" --src "$RUNNER_TEMP/localcode-cli"
+
+      - name: Bundle speech recognition
+        run: node scripts/bundle-whisper.mjs --target "${{ matrix.target }}"
 
       - name: Build the app (dry run)
         if: env.MODE == 'dry'

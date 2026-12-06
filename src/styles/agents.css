@@ -144,3 +144,20 @@
   .follow-hint { padding: 0 6px; }
   .follow-hint-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* An agent's chats fold away under its name (Sidebar.tsx, state/collapsedAgents.ts): the name is the
+   button, a small chevron turns, and the count of chats shows while folded. */
+.side-fold {
+  display: flex; align-items: center; gap: 8px; min-width: 0; height: 26px; padding: 0; margin: 0 0 0 -2px;
+  border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.side-fold:hover { color: var(--text-muted); }
+.side-fold:focus-visible { outline: 1px solid var(--blue); outline-offset: 2px; }
+.side-fold-chevron {
+  width: 6px; height: 6px; flex-shrink: 0; margin-right: -2px;
+  border-right: 1.25px solid currentColor; border-bottom: 1.25px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px); transition: transform var(--dur-2) var(--spring);
+}
+.side-group.is-folded .side-fold-chevron { transform: rotate(-45deg); }
+.side-fold-count { font-variant-numeric: tabular-nums; color: var(--text-faint); }
+@media (prefers-reduced-motion: reduce) { .side-fold-chevron { transition: none; } }

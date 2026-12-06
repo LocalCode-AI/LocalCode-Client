@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SettingView } from "../acp/types";
-import { DESKTOP, buildSections, searchSections, sectionOf, subGroupOf, subGroups } from "./settingsSections";
+import { DESKTOP, OVERVIEW, buildSections, namesSection, searchSections, sectionOf, subGroupOf, subGroups } from "./settingsSections";
 
 const s = (id: string, group: string, extra: Partial<SettingView> = {}): SettingView => ({ id, group, label: id, hint: "", kind: "toggle", value: "on", ...extra });
 
@@ -20,14 +20,15 @@ const AGENT = [
   s("animations", "Interface", { label: "animations", hint: "Fades, glows and smooth scrolling" }),
   s("updateCheck", "Interface", { label: "update check" }),
   s("discord", "Integrations", { label: "discord status" }),
+  s("voice.url", "Integrations", { label: "transcription server" }),
 ];
 const GROUPS = ["Model and server", "Agent", "Interface", "Integrations"];
 
 describe("settings sections", () => {
-  it("has one section per agent group, in the agent's order, then Desktop", () => {
+  it("are named after what people look for, Overview first and the app last", () => {
     const list = buildSections(GROUPS, AGENT);
-    expect(list.map((x) => x.title)).toEqual([...GROUPS, DESKTOP]);
-    expect(list.at(-1)!.rows).toEqual([]);
+    expect(list.map((x) => x.title)).toEqual([OVERVIEW, "Model", "Appearance", "Permissions", "Agent", "Voice", "Integrations", DESKTOP]);
+    expect(list[0].rows).toEqual([]);
     // Each has an icon and a one-line description.
     for (const x of list) {
       expect(x.icon).toBeTruthy();
@@ -36,42 +37,40 @@ describe("settings sections", () => {
     }
   });
 
-  it("leaves out groups with nothing to show, and keeps groups the agent did not list", () => {
-    const list = buildSections(["Agent", "Empty"], [s("rules", "Agent"), s("newThing", "Labs")]);
-    expect(list.map((x) => x.title)).toEqual(["Agent", "Labs", DESKTOP]);
-    expect(list[1].icon).toBe("gear");
-  });
-
-  it("is only Desktop while the agent has not answered", () => {
-    expect(buildSections([], []).map((x) => x.title)).toEqual([DESKTOP]);
-  });
-
-  it("finds the section that holds a setting", () => {
+  it("puts each setting where it is looked for, not where the agent grouped it", () => {
     const list = buildSections(GROUPS, AGENT);
-    expect(sectionOf(list, "trusted")).toBe("Agent");
-    expect(sectionOf(list, "nope")).toBeUndefined();
+    const of = (id: string) => sectionOf(list, id);
+    expect([of("trusted"), of("dangerous"), of("rules"), of("voice.url"), of("discord"), of("updateCheck"), of("animations")])
+      .toEqual(["Permissions", "Permissions", "Agent", "Voice", "Integrations", DESKTOP, "Appearance"]);
+    expect(of("nope")).toBeUndefined();
+  });
+
+  it("keeps settings it does not know in a section of their own, before the app", () => {
+    const list = buildSections(["Agent"], [s("rules", "Agent"), s("newThing", "Labs")]);
+    expect(list.map((x) => x.title)).toEqual([OVERVIEW, "Appearance", "Agent", "Labs", DESKTOP]);
+    expect(list[3].icon).toBe("gear");
+  });
+
+  it("is only the app while the agent has not answered", () => {
+    expect(buildSections([], []).map((x) => x.title)).toEqual([DESKTOP]);
   });
 });
 
-describe("sub-groups", () => {
-  const rows = (group: string) => AGENT.filter((x) => x.group === group);
-  const names = (group: string) => subGroups(rows(group)).map((g) => [g.name, g.rows.map((r) => r.id)]);
+describe("parts", () => {
+  const list = buildSections(GROUPS, AGENT);
+  const names = (title: string) => subGroups(list.find((x) => x.title === title)!.rows).map((g) => [g.name, g.rows.map((r) => r.id)]);
 
-  it("splits each agent group into small titled parts", () => {
-    expect(names("Model and server")).toEqual([
-      ["Server", ["provider", "url"]], ["Model", ["model", "toolMode"]], ["Answers", ["temperature", "maxTokens"]],
-    ]);
-    expect(names("Agent")).toEqual([
-      ["Permissions", ["dangerous", "trusted"]], ["Project", ["rules", "lspAutoInstall"]], ["Other agents", ["hub"]],
-    ]);
-    expect(names("Interface")).toEqual([["Motion", ["animations"]], ["Updates", ["updateCheck"]]]);
-    expect(names("Integrations")).toEqual([["Discord", ["discord"]]]);
+  it("split each section into small titled parts", () => {
+    expect(names("Model")).toEqual([["Server", ["provider", "url"]], ["Model", ["model", "toolMode"]], ["Answers", ["temperature", "maxTokens"]]]);
+    expect(names("Permissions")).toEqual([["Trusted folders", ["trusted"]], ["Dangerous commands", ["dangerous"]]]);
+    expect(names("Agent")).toEqual([["Project", ["rules", "lspAutoInstall"]], ["Other agents", ["hub"]]]);
+    expect(names(DESKTOP)).toEqual([["Updates", ["updateCheck"]]]);
   });
 
   it("puts settings it does not know into More, at the end", () => {
     expect(subGroupOf("someNewSetting")).toBe("More");
-    const list = subGroups([s("someNewSetting", "Agent"), s("rules", "Agent"), s("other", "Agent")]);
-    expect(list.map((g) => [g.name, g.rows.map((r) => r.id)])).toEqual([["Project", ["rules"]], ["More", ["someNewSetting", "other"]]]);
+    const l = subGroups([s("someNewSetting", "Agent"), s("rules", "Agent"), s("other", "Agent")]);
+    expect(l.map((g) => [g.name, g.rows.map((r) => r.id)])).toEqual([["Project", ["rules"]], ["More", ["someNewSetting", "other"]]]);
   });
 });
 
@@ -80,18 +79,25 @@ describe("search", () => {
   const found = (q: string) => searchSections(sections, q).map((r) => [r.section.title, r.rows.map((x) => x.id), r.about]);
 
   it("matches labels and hints in every section, grouped by section", () => {
-    expect(found("rm -rf")).toEqual([["Agent", ["dangerous"], false]]);
-    expect(found("TEMPERATURE")).toEqual([["Model and server", ["temperature"], false]]);
+    expect(found("rm -rf")).toEqual([["Permissions", ["dangerous"], false]]);
+    expect(found("TEMPERATURE")).toEqual([["Model", ["temperature"], false]]);
   });
 
-  it("needs every word, in any order, and also reads sub-group names", () => {
-    expect(found("folders trusted")).toEqual([["Agent", ["trusted"], false]]);
-    expect(found("permissions")).toEqual([["Agent", ["dangerous", "trusted"], false]]);
+  it("needs every word, in any order", () => {
+    expect(found("folders trusted")).toEqual([["Permissions", ["trusted"], false]]);
   });
 
-  it("finds the app's own version and updates under Desktop", () => {
-    expect(found("version")).toEqual([[DESKTOP, [], true]]);
-    expect(found("updates")).toEqual([["Interface", ["updateCheck"], false], [DESKTOP, [], true]]);
+  it("brings a whole section when the query names it, in German too", () => {
+    expect(found("Sprache")).toEqual([["Voice", ["voice.url"], false]]);
+    expect(found("mikrofon")).toEqual([["Voice", ["voice.url"], false]]);
+    expect(found("rechte")).toEqual([["Permissions", ["dangerous", "trusted"], false]]);
+    expect(namesSection("Appearance", "Farbe")).toBe(true);
+    expect(namesSection("Appearance", "ollama")).toBe(false);
+  });
+
+  it("finds the app's own version and updates under App", () => {
+    expect(found("version")).toEqual([[DESKTOP, ["updateCheck"], true]]);
+    expect(found("updates")).toEqual([[DESKTOP, ["updateCheck"], true]]);
   });
 
   it("uses the hint the app shows when given one", () => {

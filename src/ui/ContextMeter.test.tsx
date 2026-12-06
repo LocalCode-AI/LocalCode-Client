@@ -184,7 +184,8 @@ describe("context in the composer", () => {
     await flush();
     expect(state.contextOpen.value).toBe("c9");
     expect(field().value).toBe("");
-    expect(calls.map((c) => c.method)).toEqual(["_localcode/context"]);
+    // The usage ring and the accept edits chip read their state once; nothing else is asked.
+    expect(calls.map((c) => c.method).filter((m) => m !== "_localcode/usage" && m !== "_localcode/acceptEdits")).toEqual(["_localcode/context"]);
   });
 
   it("has no /context in a chat with another agent", async () => {

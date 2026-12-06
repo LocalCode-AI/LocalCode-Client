@@ -78,3 +78,39 @@
   background: none; border: 0; border-radius: 6px; color: var(--text-dim);
 }
 .chip-remove:hover { color: var(--text-bright); background: var(--border); }
+
+/* The usage ring (UsageRing.tsx): today against your usual day; brass past it. Its card opens above. */
+.ring-box { position: relative; display: inline-flex; }
+.ring-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--text-muted); }
+.ring-button:hover { background: var(--hover); }
+.ring-button svg { transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--border); stroke-width: 2; }
+.ring-fill { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ring-button.is-over { color: var(--brass); }
+.ring-card {
+  position: absolute; right: -8px; bottom: calc(100% + 10px); z-index: 30; width: 260px; padding: 14px 14px 10px;
+  border-radius: var(--radius-float); background: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-edge), var(--ink-light), var(--ink-shadow);
+  --pop-y: 4px; animation: pop-in var(--dur-2) var(--spring) both; transform-origin: 90% 100%;
+}
+.ring-card.is-leaving { animation: pop-out var(--dur-out-2) var(--ease-in) forwards; }
+.ring-title { margin-bottom: 10px; }
+.ring-row { padding: 8px 0; border-top: 1px solid var(--border); }
+.ring-row-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-bright); }
+.ring-num { font-family: var(--font-code); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ring-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.ring-bar { height: 3px; margin-top: 7px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+.ring-bar span { display: block; height: 100%; background: var(--text-muted); transform-origin: 0 50%; }
+.ring-note { margin: 8px 0 4px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.ring-more { font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .ring-card, .ring-card.is-leaving { animation: none; } }
+
+/* Accept edits (AcceptEdits.tsx): a quiet chip; lit, it says file changes go through on their own. */
+.accept-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 0; border-radius: 999px; cursor: pointer;
+  background: none; color: var(--text-dim); font-size: 12px; white-space: nowrap;
+  transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out);
+}
+.accept-chip:hover { background: var(--hover); color: var(--text-muted); }
+.accept-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-ghost); transition: background-color var(--dur-2) var(--ease-out); }
+.accept-chip.is-on { color: var(--brass); background: rgb(var(--fg-rgb) / .04); }
+.accept-chip.is-on .accept-dot { background: var(--brass); }

@@ -1,3 +1,4 @@
+import { Subagents } from "./Subagents";
 import type { JSX } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { SkillRow, SkillScope } from "../acp/types";
@@ -112,6 +113,7 @@ export function Skills(): JSX.Element {
               <Skipped />
             </>
           ) : null}
+          {running ? <Subagents cwd={cwd ?? null} /> : null}
         </div>
       </div>
     </section>

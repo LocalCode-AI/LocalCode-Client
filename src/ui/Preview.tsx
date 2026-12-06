@@ -1,3 +1,4 @@
+import { layout } from "../state/layout";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { chatJobs } from "../state/jobs";
@@ -261,7 +262,9 @@ function PreviewEdge(): JSX.Element {
     let wants = from;
     setDragging(true);
     document.documentElement.classList.add("is-resizing");
-    const drag = (m: PointerEvent) => { wants = from - (m.clientX - start); setPreviewWidth(wants, false); };
+    // Docked at the left (state/layout.ts), the edge is at its right: dragging right makes it wider.
+    const flip = layout.peek().mode === "snap" && layout.peek().preview === "left" ? -1 : 1;
+    const drag = (m: PointerEvent) => { wants = from - (m.clientX - start) * flip; setPreviewWidth(wants, false); };
     const end = () => {
       el.removeEventListener("pointermove", drag);
       el.removeEventListener("pointerup", end);

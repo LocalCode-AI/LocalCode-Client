@@ -54,6 +54,10 @@ const PATHS = {
   // A page in its frame, a knot on it: the preview of a local web app or a file.
   preview: <><rect x="2.25" y="3.25" width="11.5" height="9.5" /><path d="M2.25 6.25h11.5" /><rect x="4.25" y="8.25" width="3" height="3" fill="currentColor" stroke="none" /></>,
   // Back and on through the preview's pages.
+  // A box with its ribbon and a bow: the advent calendar.
+  gift: <><path d="M2.75 6.25h10.5v7H2.75zM2 4h12v2.25H2zM8 4v9.25" /><path d="M8 4C6.5 1.75 4.5 2.25 5.25 3.5 5.75 4 8 4 8 4Zm0 0c1.5-2.25 3.5-1.75 2.75-.5C10.25 4 8 4 8 4Z" /></>,
+  download: <path d="M8 2.75v7.5M4.75 7 8 10.25 11.25 7M3 13.25h10" />,
+  down: <path d="M8 3.25v9M4.5 8.75 8 12.25l3.5-3.5" />,
   back: <path d="M12.75 8H3.75M7.25 4.5 3.75 8l3.5 3.5" />,
   forward: <path d="M3.25 8h9M8.75 4.5 12.25 8l-3.5 3.5" />,
   // Out of the app: the page in the system's browser.

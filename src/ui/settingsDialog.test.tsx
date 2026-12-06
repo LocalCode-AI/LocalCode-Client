@@ -37,7 +37,8 @@ const key = (el: Element, k: string, extra: KeyboardEventInit = {}) => {
   return e;
 };
 const open = async () => { await act(async () => { render(<Settings />, root); }); };
-const tab = (name: string) => $$(".settings-tab").find((b) => b.textContent === name)!;
+const tabName = (b: HTMLElement) => b.querySelector(".settings-tab-text > span")?.textContent;
+const tab = (name: string) => $$(".settings-tab").find((b) => tabName(b) === name)!;
 const typeSearch = async (text: string) => {
   const input = $<HTMLInputElement>(".settings-search input");
   input.value = text;
@@ -60,7 +61,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   // Back to the first section, so each test starts where a first open does.
-  const first = $$(".settings-tab").find((b) => b.textContent === "Model and server");
+  const first = $$(".settings-tab").find((b) => tabName(b) === "Overview");
   if (first) await act(() => { first.click(); });
   render(null, root);
   root.remove();
@@ -77,40 +78,48 @@ describe("the settings dialog", () => {
     expect(document.activeElement).toBe($(".settings-search input"));
   });
 
-  it("lists one section per agent group with an icon, then Desktop, and shows one at a time", async () => {
+  it("opens on the overview, lists the sections by what they hold with where each stands, and shows one at a time", async () => {
     await open();
-    expect($$(".settings-tab").map((b) => b.textContent)).toEqual(["Model and server", "Agent", "Interface", "Desktop"]);
+    expect($$(".settings-tab").map(tabName)).toEqual(["Overview", "Model", "Appearance", "Permissions", "Agent", "App"]);
     expect($$(".settings-tab").every((b) => b.querySelector("svg.icon"))).toBe(true);
-    expect(tab("Model and server").getAttribute("aria-current")).toBe("true");
-    expect($(".settings-pane-title").textContent).toBe("Model and server");
-    expect($(".settings-pane-desc").textContent).toBe("Where the model runs and how it answers.");
+    expect(tab("Overview").getAttribute("aria-current")).toBe("true");
+    expect($(".settings-pane-title").textContent).toBe("Overview");
+    expect($(".settings-pane-desc").textContent).toBe("What you change most, at a glance.");
+    expect($$(".ov-card .ov-title").map((t) => t.textContent)).toContain("Model");
+    // Each section says where it stands, under its name.
+    expect(tab("Appearance").querySelector(".settings-tab-sum")?.textContent).toBeTruthy();
+
+    await act(() => { tab("Model").click(); });
+    expect($(".settings-pane-desc").textContent).toBe("Where your model runs, which one, and how it answers.");
     expect($$("[data-setting]").map((r) => r.dataset.setting)).toEqual(["provider", "temperature"]);
 
     await act(() => { tab("Agent").click(); });
     expect(tab("Agent").getAttribute("aria-current")).toBe("true");
-    expect(tab("Model and server").hasAttribute("aria-current")).toBe(false);
+    expect(tab("Model").hasAttribute("aria-current")).toBe(false);
     expect($(".settings-pane-title").textContent).toBe("Agent");
-    expect($$("[data-setting]").map((r) => r.dataset.setting)).toEqual(["dangerous", "hub"]);
+    expect($$("[data-setting]").map((r) => r.dataset.setting)).toEqual(["hub"]);
     // A switch slides the new section in.
     expect($(".settings-pane").classList.contains("is-moved")).toBe(true);
   });
 
   it("splits a section into titled parts", async () => {
     await open();
+    await act(() => { tab("Model").click(); });
     expect(subNames()).toEqual(["Server", "Answers"]);
-    await act(() => { tab("Agent").click(); });
-    expect(subNames()).toEqual(["Permissions", "Other agents"]);
-    expect($('[aria-label="Permissions"] [data-setting="dangerous"]')).not.toBeNull();
+    await act(() => { tab("Permissions").click(); });
+    expect(subNames()).toEqual(["Dangerous commands"]);
+    expect($('[aria-label="Dangerous commands"] [data-setting="dangerous"]')).not.toBeNull();
   });
 
   it("leaves the terminal-only settings out", async () => {
     await act(async () => { render(<Settings />, root); });
-    await act(() => { tab("Interface").click(); });
+    await act(() => { tab("Appearance").click(); });
     // The app's own look comes first; of the agent's settings only the desktop ones show.
     const rows = $$("[data-setting]").map((r) => r.dataset.setting);
-    expect(rows[0]).toBe("theme");
+    // The window's layout, then the theme.
+    expect(rows.slice(0, 2)).toEqual(["layout", "theme"]);
     // The terminal's theme setting too: the app has its own themes (Appearance).
-    expect(rows.filter((id) => id !== "theme" && id !== "snow" && id !== "customThemes")).toEqual(["animations"]);
+    expect(rows.filter((id) => id !== "layout" && id !== "theme" && id !== "snow" && id !== "customThemes")).toEqual(["animations"]);
     expect(rows.filter((id) => id === "theme")).toHaveLength(1);
   });
 
@@ -121,18 +130,18 @@ describe("the settings dialog", () => {
     expect(setSetting).toHaveBeenCalledWith("hub", false);
   });
 
-  it("shows the app's version and updates under Desktop", async () => {
+  it("shows the app's version and updates under App", async () => {
     await open();
-    await act(() => { tab("Desktop").click(); });
+    await act(() => { tab("App").click(); });
     expect($('[aria-label="About"] .set-row .set-label').textContent).toBe("LocalCode Desktop");
     expect($(".about-update")).not.toBeNull();
   });
 
-  it("turns system notifications on and off under Desktop, kept in the app, not the agent", async () => {
+  it("turns system notifications on and off under App, kept in the app, not the agent", async () => {
     const notify = await import("../state/notify");
     notify.setNotifications(true);
     await open();
-    await act(() => { tab("Desktop").click(); });
+    await act(() => { tab("App").click(); });
     expect(subNames()).toContain("Notifications");
     const sw = $('[data-setting="notifications"] [role="switch"]');
     expect(sw.getAttribute("aria-checked")).toBe("true");
@@ -156,13 +165,13 @@ describe("the settings dialog", () => {
     await open();
     await typeSearch("rm -rf");
     expect($(".settings-pane-title").textContent).toBe("Search");
-    expect($$(".set-found-name").map((h) => h.textContent)).toEqual(["Agent"]);
+    expect($$(".set-found-name").map((h) => h.textContent)).toEqual(["Permissions"]);
     expect($$("[data-setting]").map((r) => r.dataset.setting)).toEqual(["dangerous"]);
     // No section is marked while the matches come from all of them.
     expect(root.querySelector('.settings-tab[aria-current]')).toBeNull();
 
     await typeSearch("a");
-    expect($$(".set-found-name").map((h) => h.textContent)).toEqual(["Model and server", "Agent", "Interface", "Desktop"]);
+    expect($$(".set-found-name").map((h) => h.textContent)).toEqual(["Model", "Appearance", "Permissions", "Agent", "App"]);
 
     await typeSearch("nothing like it");
     expect($(".settings-pane-desc").textContent).toBe('No settings match "nothing like it".');
@@ -194,6 +203,7 @@ describe("the settings dialog", () => {
 
   it("leaves Escape to a field that undoes its edit", async () => {
     await open();
+    await act(() => { tab("Model").click(); });
     const field = $<HTMLInputElement>('[data-setting="temperature"] input');
     field.focus();
     await act(() => { key(field, "Escape"); });
@@ -228,19 +238,19 @@ describe("the settings dialog", () => {
 
   it("walks the sections with the arrow keys", async () => {
     await open();
-    tab("Model and server").focus();
-    await act(() => { key(tab("Model and server"), "ArrowDown"); });
-    expect(tab("Agent").getAttribute("aria-current")).toBe("true");
-    expect(document.activeElement).toBe(tab("Agent"));
-    await act(() => { key(tab("Agent"), "End"); });
-    expect(tab("Desktop").getAttribute("aria-current")).toBe("true");
+    tab("Overview").focus();
+    await act(() => { key(tab("Overview"), "ArrowDown"); });
+    expect(tab("Model").getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(tab("Model"));
+    await act(() => { key(tab("Model"), "End"); });
+    expect(tab("App").getAttribute("aria-current")).toBe("true");
   });
 
   it("opens on the section of a setting the palette asked for, and focuses it", async () => {
     ui.focusSetting.value = "dangerous";
     await open();
     await act(async () => { await Promise.resolve(); });
-    expect($(".settings-pane-title").textContent).toBe("Agent");
+    expect($(".settings-pane-title").textContent).toBe("Permissions");
     expect(document.activeElement?.closest("[data-setting]")?.getAttribute("data-setting")).toBe("dangerous");
     expect(ui.focusSetting.value).toBeNull();
   });
@@ -249,14 +259,14 @@ describe("the settings dialog", () => {
     await open();
     await act(async () => { ui.focusSetting.value = "animations"; });
     await act(async () => { await Promise.resolve(); });
-    expect($(".settings-pane-title").textContent).toBe("Interface");
+    expect($(".settings-pane-title").textContent).toBe("Appearance");
     expect(document.activeElement).toBe($('[data-setting="animations"] [role="switch"]'));
   });
 
-  it("is only Desktop, with a note, while the agent has not answered", async () => {
+  it("is only App, with a note, while the agent has not answered", async () => {
     app.settings.value = null;
     await open();
-    expect($$(".settings-tab").map((b) => b.textContent)).toEqual(["Desktop"]);
+    expect($$(".settings-tab").map(tabName)).toEqual(["App"]);
     expect($(".settings-none").textContent).toBe("The agent's settings appear once it is running.");
     expect($('[aria-label="About"]')).not.toBeNull();
   });

@@ -121,7 +121,7 @@ describe("the Agents area", () => {
     await act(() => { render(<Sidebar />, root); });
     const heads = [...root.querySelectorAll(".side-agent-head")];
     expect(heads.map((h) => h.querySelector("h2")!.textContent)).toEqual(["Claude Code", "Codex", "Gemini CLInot installed", "opencodenot installed"]);
-    expect(heads[0].querySelector("button")!.getAttribute("aria-label")).toBe("New chat with Claude Code");
+    expect(heads[0].querySelector(".side-agent-new")!.getAttribute("aria-label")).toBe("New chat with Claude Code");
     expect(root.textContent).toContain("Fix the parser");
     expect(root.textContent).not.toContain("Local chat");
     expect([...root.querySelectorAll(".segment")].map((s) => s.textContent)).toEqual(["Chat", "Code", "Agents"]);

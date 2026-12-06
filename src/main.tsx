@@ -29,6 +29,8 @@ import "./styles/voice.css";
 import "./styles/terminal.css";
 import "./styles/preview.css";
 import "./styles/changes.css";
+import "./styles/advent.css";
+import "./styles/layout.css";
 import { App } from "./App";
 import { start } from "./state/app";
 import { initQuickHost } from "./state/quick";
